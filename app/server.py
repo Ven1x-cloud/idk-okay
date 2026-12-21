@@ -1,0 +1,191 @@
+"""Lokale web-server: chat, machtegingen, systeem-paneel, WebSocket-events.
+
+Bindt op 0.0.0.0 zodat de Arena-preview werkt — prototype-only (zie README).
+De AI krijgt dit kanaal nooit als tool; alleen jij (de browser) praat hier.
+"""
+import asyncio
+import json
+import os
+import time
+from pathlib import Path
+
+import psutil
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+
+from . import input_control, overlay
+from .agent import agent
+from .config import MOCK, settings, update_settings
+from .permissions import perm, set_emit
+
+STATIC = Path(__file__).resolve().parent / "static"
+clients: set[WebSocket] = set()
+_loop: dict = {}
+
+
+async def emit(event: dict) -> None:
+    for ws in list(clients):
+        try:
+            await ws.send_json(event)
+        except Exception:
+            clients.discard(ws)
+
+
+set_emit(emit)
+
+app = FastAPI()
+
+
+@app.on_event("startup")
+async def _startup() -> None:
+    _loop["loop"] = asyncio.get_running_loop()
+    overlay.start()
+    # Globale panic-hotkey (Windows): Ctrl+Alt+Shift+Q — buiten de AI om
+    try:
+        import keyboard
+
+        def _press():
+            async def _toggle():
+                on = not perm.panic
+                perm.set_panic(on)
+                await emit({"type": "panic", "on": on})
+                await perm.audit("panic", "hotkey" if on else "hotkey-release")
+
+            _loop["loop"].call_soon_threadsafe(lambda: asyncio.ensure_future(_toggle()))
+
+        keyboard.add_hotkey("ctrl+alt+shift+q", _press, suppress=False)
+    except Exception:
+        pass
+
+
+@app.get("/")
+async def index():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.websocket("/ws")
+async def ws_endpoint(ws: WebSocket):
+    await ws.accept()
+    clients.add(ws)
+    try:
+        await ws.send_json({
+            "type": "status",
+            "model": settings["model"],
+            "mock": MOCK,
+            "cursor_name": settings["cursor_name"],
+            "cursor_color": settings["cursor_color"],
+            "switches": settings["switches"],
+            "panic": perm.panic,
+        })
+        for cap, exp in perm.grants.items():
+            await ws.send_json({"type": "grant", "capability": cap, "expires": exp})
+        while True:
+            await ws.receive_text()  # ping/pong; commando's gaan via REST
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        clients.discard(ws)
+
+
+@app.post("/api/message")
+async def api_message(body: dict):
+    text = str(body.get("text", "")).strip()
+    if not text:
+        return JSONResponse({"ok": False, "error": "lege bericht"}, 400)
+    if agent.busy:
+        return JSONResponse({"ok": False, "error": "AI is nog bezig"}, 409)
+    asyncio.get_running_loop().create_task(agent.handle(text))
+    return {"ok": True}
+
+
+@app.post("/api/approval")
+async def api_approval(body: dict):
+    pid = str(body.get("id", ""))
+    action = str(body.get("action", "deny"))
+    seconds = int(body.get("seconds", 60))
+    p = perm.pending.get(pid)
+    ok = perm.resolve(pid, action, seconds)
+    if ok and p:
+        await perm.grant_event(p["cap"])
+    await emit({"type": "approval_resolved", "id": pid, "ok": ok and action == "approve"})
+    await perm.audit("besluit", f"{action} {p['cap'] if p else pid}")
+    return {"ok": ok}
+
+
+@app.post("/api/panic")
+async def api_panic(body: dict | None = None):
+    on = bool((body or {}).get("on", not perm.panic))
+    perm.set_panic(on)
+    await emit({"type": "panic", "on": on})
+    await perm.audit("panic", "knop" if on else "vrijgegeven")
+    return {"ok": True, "on": on}
+
+
+@app.get("/api/settings")
+async def api_get_settings():
+    return {k: v for k, v in settings.items()}
+
+
+@app.post("/api/settings")
+async def api_post_settings(body: dict):
+    update_settings(body)
+    await emit({"type": "status", "model": settings["model"], "mock": MOCK,
+                "cursor_name": settings["cursor_name"],
+                "cursor_color": settings["cursor_color"],
+                "switches": settings["switches"], "panic": perm.panic})
+    await emit({"type": "cursor", **_cursor_payload()})
+    return {"ok": True}
+
+
+def _cursor_payload() -> dict:
+    x, y = input_control.position()
+    w, h, ox, oy = input_control.screen_size()
+    return {"x": x, "y": y, "w": w, "h": h, "ox": ox, "oy": oy}
+
+
+@app.get("/api/audit")
+async def api_audit(limit: int = 50):
+    return {"entries": perm.audit_tail(limit)}
+
+
+@app.get("/api/system")
+async def api_system():
+    vm = psutil.virtual_memory()
+    procs = []
+    for p in psutil.process_iter(["pid", "name", "memory_info"]):
+        try:
+            info = p.info
+            procs.append({"pid": info["pid"], "name": info["name"] or "?",
+                          "rss": (info["memory_info"].rss if info["memory_info"] else 0)})
+        except Exception:
+            pass
+    procs.sort(key=lambda x: -x["rss"])
+    return {
+        "total": vm.total, "available": vm.available, "percent": vm.percent,
+        "processes": procs[:8],
+    }
+
+
+@app.post("/api/system/kill")
+async def api_kill(body: dict):
+    pid = int(body.get("pid", -1))
+    if pid <= 0:
+        return JSONResponse({"ok": False}, 400)
+    try:
+        p = psutil.Process(pid)
+        name = p.name()
+        p.kill()
+        await perm.audit("process_kill", f"{name} ({pid})")
+        return {"ok": True, "name": name}
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": str(e)}, 400)
+
+
+def run(port: int = 8765) -> None:
+    import uvicorn
+
+    print(f"\n  🖱️  AI-muis prototype — http://127.0.0.1:{port}")
+    print(f"  model: {settings['model']}  mock: {MOCK}\n")
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="warning")
