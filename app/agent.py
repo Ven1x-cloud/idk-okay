@@ -116,11 +116,13 @@ class Agent:
         except Exception as e:
             msg = str(e)
             if "not found" in msg or "model" in msg.lower():
-                msg = f"Model '{settings['model']}' niet gevonden. Draai: ollama pull {settings['model']}"
+                msg = (f"Model '{settings['model']}' niet (nog) gedownload. "
+                       f"Draai in PowerShell: ollama pull {settings['model']}")
             elif "Connection" in msg or "refused" in msg:
-                msg = "Ollama niet bereikbaar. Start de Ollama-app eerst."
+                msg = ("Ollama niet bereikbaar — start of herstart de Ollama-app "
+                       "(of draai 'ollama serve' in PowerShell).")
             await emit({"type": "error", "text": f"LLM-fout: {msg}"})
-            return {"content": f"[fout] {msg}"}
+            return {"content": ""}  # fout al getoond, geen dubbele melding
 
     # ---- tools -------------------------------------------------------
     async def _cursor_event(self) -> None:
