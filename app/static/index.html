@@ -123,6 +123,8 @@
     <h3>🧠 Model</h3>
     <div class="field">Naam <input type="text" id="model" placeholder="qwen3:4b" spellcheck="false"></div>
     <button id="saveModel" style="width:100%">💾 Model opslaan</button>
+    <button id="testOllama" style="width:100%;margin-top:6px">🔧 Test Ollama-verbinding</button>
+    <div class="ramtxt" id="ollamaTest" style="margin-top:6px"></div>
     <div class="ramtxt" style="margin-top:6px">
       Te traag? Probeer <code>qwen3:1.7b</code> — kleiner = sneller, minder slim.
       Vergeet niet eerst <code>ollama pull qwen3:1.7b</code>.
@@ -150,7 +152,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const chat = $("#chat");
-let ws, panicOn = false, busy = false;
+let ws, panicOn = false, busy = false, overlayActive = false;
 let grants = {};        // cap -> expires (ts or null)
 const grantTimers = {};
 
@@ -201,6 +203,9 @@ function handle(ev) {
       if (ev.cursor_color) { $("#ccolor").value = ev.cursor_color; setCursorColor(ev.cursor_color); }
       if (ev.model && document.activeElement !== $("#model")) $("#model").value = ev.model;
       panicOn = !!ev.panic; renderPanic();
+      overlayActive = !!ev.overlay;
+      // desktop-overlay tekent de cursor al — geen tweede in de pagina
+      if (overlayActive) $("#aiCursor").style.display = "none";
       if (ev.switches) renderSwitches(ev.switches);
       break;
     case "chat":
@@ -326,6 +331,7 @@ function setCursorColor(c) {
   $("#aiLbl").style.background = c;
 }
 function moveAiCursor(ev) {
+  if (overlayActive) return;  // desktop-overlay is de baas
   const el = $("#aiCursor");
   const px = ((ev.x - (ev.ox||0)) / ev.w) * window.innerWidth;
   const py = ((ev.y - (ev.oy||0)) / ev.h) * window.innerHeight;
@@ -399,6 +405,24 @@ $("#saveModel").onclick = async () => {
   if (!m) return;
   await postSettings({model: m});
   addMsg("sys", `Model opgeslagen: ${escapeHtml(m)} — nieuwe vragen gebruiken dit.`);
+};
+$("#testOllama").onclick = async () => {
+  const box = $("#ollamaTest");
+  box.textContent = "testen…";
+  try {
+    const r = await fetch("/api/ollama-check");
+    const j = await r.json();
+    if (j.ok) {
+      box.innerHTML = `✅ Ollama draait! Modellen: <b>${j.models.length ? j.models.join(", ") : "geen — draai: ollama pull qwen3:4b"}</b>`;
+      box.style.color = "var(--ok)";
+    } else {
+      box.textContent = "❌ Ollama niet bereikbaar — start de Ollama-app (Start-menu → Ollama).";
+      box.style.color = "var(--bad)";
+    }
+  } catch (e) {
+    box.textContent = "❌ test mislukt: " + e;
+    box.style.color = "var(--bad)";
+  }
 };
 
 renderGrants();

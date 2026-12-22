@@ -99,7 +99,9 @@ class Agent:
             "stream": False,
             "keep_alive": settings.get("keep_alive", "5m"),
         }
-        r = requests.post(url, json=payload, timeout=300)
+        s = requests.Session()
+        s.trust_env = False  # negeer eventuele proxy-instellingen op localhost
+        r = s.post(url, json=payload, timeout=300)
         data = r.json()
         if r.status_code != 200 or "error" in data:
             raise RuntimeError(str(data.get("error", f"HTTP {r.status_code}")))

@@ -76,6 +76,7 @@ async def ws_endpoint(ws: WebSocket):
             "cursor_color": settings["cursor_color"],
             "switches": settings["switches"],
             "panic": perm.panic,
+            "overlay": overlay.is_running(),
         })
         for cap, exp in perm.grants.items():
             await ws.send_json({"type": "grant", "capability": cap, "expires": exp})
@@ -143,6 +144,21 @@ def _cursor_payload() -> dict:
     x, y = input_control.position()
     w, h, ox, oy = input_control.screen_size()
     return {"x": x, "y": y, "w": w, "h": h, "ox": ox, "oy": oy}
+
+
+@app.get("/api/ollama-check")
+async def api_ollama_check():
+    """Vertelt de gebruiker of Ollama draait en welke modellen er zijn."""
+    import requests as req
+
+    try:
+        s = req.Session()
+        s.trust_env = False
+        r = s.get(settings["ollama_url"].rstrip("/") + "/api/tags", timeout=4)
+        models = [m.get("name", "?") for m in r.json().get("models", [])]
+        return {"ok": True, "models": models}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
 
 
 @app.get("/api/audit")

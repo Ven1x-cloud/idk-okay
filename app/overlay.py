@@ -96,3 +96,8 @@ def start() -> None:
         return  # headless sandbox: web-UI tekent de cursor
     _thread = threading.Thread(target=_loop, daemon=True, name="ai-cursor-overlay")
     _thread.start()
+
+
+def is_running() -> bool:
+    """True als de desktop-overlay actief is (dan niet ook de in-page cursor tonen)."""
+    return _thread is not None and _thread.is_alive()
