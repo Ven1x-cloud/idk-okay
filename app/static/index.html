@@ -120,6 +120,14 @@
     <div class="field">Naam <input type="text" id="cname" maxlength="16"></div>
     <div class="field">Kleur <input type="color" id="ccolor"></div>
 
+    <h3>🧠 Model</h3>
+    <div class="field">Naam <input type="text" id="model" placeholder="qwen3:4b" spellcheck="false"></div>
+    <button id="saveModel" style="width:100%">💾 Model opslaan</button>
+    <div class="ramtxt" style="margin-top:6px">
+      Te traag? Probeer <code>qwen3:1.7b</code> — kleiner = sneller, minder slim.
+      Vergeet niet eerst <code>ollama pull qwen3:1.7b</code>.
+    </div>
+
     <h3>💻 Systeem (RAM)</h3>
     <div class="rambar"><i id="ramfill" style="width:0%"></i></div>
     <div class="ramtxt" id="ramtxt">laden…</div>
@@ -191,11 +199,15 @@ function handle(ev) {
       $("#mockbadge").style.display = ev.mock ? "" : "none";
       if (ev.cursor_name) { $("#cname").value = ev.cursor_name; $("#aiLbl").textContent = ev.cursor_name; }
       if (ev.cursor_color) { $("#ccolor").value = ev.cursor_color; setCursorColor(ev.cursor_color); }
+      if (ev.model && document.activeElement !== $("#model")) $("#model").value = ev.model;
       panicOn = !!ev.panic; renderPanic();
       if (ev.switches) renderSwitches(ev.switches);
       break;
     case "chat":
       addMsg(ev.role === "user" ? "user" : "ai", escapeHtml(ev.text));
+      break;
+    case "hint":
+      addMsg("sys", escapeHtml(ev.text));
       break;
     case "action": addAction(ev.text); break;
     case "error": addMsg("err", escapeHtml(ev.text)); break;
@@ -382,6 +394,12 @@ $("#ccolor").addEventListener("change", e => {
   setCursorColor(e.target.value); postSettings({cursor_color: e.target.value});
 });
 $("#refreshSys").onclick = refreshSys;
+$("#saveModel").onclick = async () => {
+  const m = $("#model").value.trim();
+  if (!m) return;
+  await postSettings({model: m});
+  addMsg("sys", `Model opgeslagen: ${escapeHtml(m)} — nieuwe vragen gebruiken dit.`);
+};
 
 renderGrants();
 refreshSystem();

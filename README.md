@@ -21,7 +21,7 @@ Een AI die écht je laptop kan besturen: muis, toetsenbord, en **jij ziet het ge
    pip install -r requirements.txt
    python run.py
    ```
-4. Je browser opent `http://127.0.0.1:8765` — dat is je chat + machtegingen.
+4. Er opent een **eigen app-venster** (geen browser-tabs, geen adresbalk). Lukt dat niet, dan opent je browser op `http://127.0.0.1:8765` — zelfde ding.
 
 ### Zonder model testen (mock-modus)
 ```powershell
@@ -46,6 +46,17 @@ Dan tekent de AI een vierkantje met z'n cursor zonder dat Ollama nodig is — ha
 - De AI heeft **geen tool** om z'n eigen machtegingen te wijzigen (architectuur, geen prompt).
 - Het model draait lokaal op `127.0.0.1` — geen cloud.
 - ⚠️ Prototype: de web-UI luistert op alle interfaces zodat de preview werkt. **Niet blootstellen aan internet** — pas na fase 5 (token + TLS) komt er iets publieks.
+
+## Snelheid op een 8 GB-laptop (eerlijk)
+
+- **Eerste vraag: 20-60 s** (model moet laden). Daarna: sneller, zolang je binnen 5 minuten weer vraagt (dan blijft het model in geheugen).
+- De app laat een ⏳-hint zien als het langer dan 15 s duurt.
+- **Te traag?** Sidebar → 🧠 Model → `qwen3:1.7b` opslaan (eerst `ollama pull qwen3:1.7b`). Kleiner = sneller, minder slim.
+- **Grootste speed-up:** als je laptop een losse NVIDIA-GPU heeft, check dat met:
+  ```powershell
+  Get-CimInstance Win32_VideoController | Select-Object Name
+  ```
+  Ollama gebruikt die dan automatisch — vaak 5-10× sneller.
 
 ## Bekende beperkingen (fase 1)
 

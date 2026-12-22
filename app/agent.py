@@ -171,6 +171,15 @@ class Agent:
             return "bericht verstuurd"
         return f"onbekende tool {name}"
 
+    async def _slow_hint(self) -> None:
+        """Melding als het model na 15 s nog niet terug is (8 GB-laptop: normaal)."""
+        await asyncio.sleep(15)
+        if self.busy:
+            await emit({"type": "hint",
+                        "text": "⏳ Het model denkt nog — de eerste vraag duurt op deze laptop "
+                                "soms 20-60 s (model laden). Daarna gaat het sneller: het "
+                                "blijft 5 min in geheugen."})
+
     # ---- hoofdloop ---------------------------------------------------
     async def handle(self, text: str) -> None:
         async with self._lock:
@@ -178,11 +187,14 @@ class Agent:
                 await emit({"type": "error", "text": "AI is nog bezig met een vorige opdracht."})
                 return
             self.busy = True
+        hint_task = None
         try:
             await emit({"type": "running", "on": True})
             await emit({"type": "chat", "role": "user", "text": text})
             if MOCK:
                 self._mock_idx = 0
+            else:
+                hint_task = asyncio.create_task(self._slow_hint())
             input_control.reset_injected()
             await self._cursor_event()
 
@@ -218,6 +230,8 @@ class Agent:
             else:
                 await emit({"type": "chat", "role": "ai", "text": "Stappenlimiet bereikt — afgerond."})
         finally:
+            if hint_task is not None:
+                hint_task.cancel()
             self.busy = False
             await emit({"type": "running", "on": False})
             await self._cursor_event()
