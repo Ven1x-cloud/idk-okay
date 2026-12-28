@@ -2,6 +2,10 @@
 
 > Dit is het enige stuk dat je *één keer* goed moet doorgronden: hoe onze app aan "slimme" antwoorden komt.
 > Rest van het project: [`ONTWERP.md`](ONTWERP.md) · snelstart: [`../README.md`](../README.md)
+>
+> **Update:** je hoeft Ollama *niet* handmatig te installeren — onze app installeert hem
+> automatisch stil bij eerste start, plus het model. De commando's hieronder zijn alleen
+> voor handmatige controle/aanpassing.
 
 ---
 
@@ -23,7 +27,7 @@ Zonder Ollama kan onze AI-muis-app **niks slims** — hij kan dan alleen in de i
 
 Jouw plan was Kimi. De harde waarheid (uitgezocht, dec 2026):
 
-| | Kimi K3 (Moonshot) | `qwen3:4b` (onze keuze) |
+| | Kimi K3 (Moonshot) | `qwen3.5:4b` (onze keuze — beste 4B voor apparaat-besturing) |
 |---|---|---|
 | Grootte | **~594 GB** weights | **~2,4 GB** |
 | Nodig | 8× H100 server-GPU's | jouw laptop, ook zonder losse GPU |
@@ -42,7 +46,7 @@ Jouw invoer: "teken een vierkantje"
 ┌──────────────────┐   HTTP, alleen op jouw eigen laptop
 │  AI-muis app     │ ───────────────► ┌─────────────────────────┐
 │  (onze chat,     │  127.0.0.1:11434 │  OLLAMA                 │
-│   machtegingen,  │ ◄─────────────── │  └─ qwen3:4b (het       │
+│   machtegingen,  │ ◄─────────────── │  └─ qwen3.5:4b (het     │
 │   AI-cursor)     │   "ok: move naar │     model, ~2,4 GB in   │
 └──────────────────┘    400,300"      │     RAM tijdens gebruik)│
                                       └─────────────────────────┘

@@ -7,20 +7,14 @@ Een AI die écht je laptop kan besturen: muis, toetsenbord, en **jij ziet het ge
 ## Snelstart (Windows)
 
 1. **Python 3.11+** installeren: https://python.org (⚠️ vink "Add to PATH" aan)
-2. **Ollama** installeren: https://ollama.com → daarna in PowerShell:
-   ```powershell
-   ollama pull qwen3:4b
-   ```
-   (~2,4 GB — klein model voor deze 8 GB-laptop; zie docs/ONTWERP.md §6 voor opties)
-3. **Deze app starten:**
+2. **App starten** — Ollama en het model installeren zich **automatisch** bij eerste start:
    ```bat
    run.bat
    ```
-   Of handmatig:
-   ```powershell
-   pip install -r requirements.txt
-   python run.py
-   ```
+   Je ziet alleen een status: "Ollama installeren…" → "model downloaden…" → "klaar".
+   De app installeert Ollama stil (geen admin, geen entree) en downloadt het lokale
+   model (eenmalig ~3,3 GB). Je hoeft niks te installeren.
+   > Handmatig: https://ollama.com → `ollama pull qwen3.5:4b` (zie docs/ONTWERP.md §6).
 4. Er opent een **eigen app-venster** (geen browser-tabs, geen adresbalk). Lukt dat niet, dan opent je browser op `http://127.0.0.1:8765` — zelfde ding.
 
 ### Zonder model testen (mock-modus)
@@ -62,7 +56,7 @@ Beide motoren gebruiken dezelfde tools, switches en audit-log. Zonder wifi val j
 
 - **Eerste vraag: 20-60 s** (model moet laden). Daarna: sneller, zolang je binnen 5 minuten weer vraagt (dan blijft het model in geheugen).
 - De app laat een ⏳-hint zien als het langer dan 15 s duurt.
-- **Te traag?** Sidebar → 🧠 Model → `qwen3:1.7b` opslaan (eerst `ollama pull qwen3:1.7b`). Kleiner = sneller, minder slim.
+- **Te traag?** Sidebar → 🧠 Model → `qwen3:4b` opslaan (kleiner = sneller, minder slim).
 - **Grootste speed-up:** als je laptop een losse NVIDIA-GPU heeft, check dat met:
   ```powershell
   Get-CimInstance Win32_VideoController | Select-Object Name

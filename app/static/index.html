@@ -133,13 +133,13 @@
       </select>
     </div>
     <div id="lokBlk">
-      <div class="field">Model <input type="text" id="model" placeholder="qwen3:4b" spellcheck="false"></div>
+      <div class="field">Model <input type="text" id="model" placeholder="qwen3.5:4b" spellcheck="false"></div>
       <button id="saveModel" style="width:100%">💾 Model opslaan</button>
       <button id="testOllama" style="width:100%;margin-top:6px">🔧 Test Ollama-verbinding</button>
       <div class="ramtxt" id="ollamaTest" style="margin-top:6px"></div>
       <div class="ramtxt" style="margin-top:6px">
-        Te traag? Probeer <code>qwen3:1.7b</code> — kleiner = sneller, minder slim.
-        Vergeet niet eerst <code>ollama pull qwen3:1.7b</code>.
+        App installeert Ollama automatisch bij eerste start — geen zorgen. Te traag?
+        Probeer <code>qwen3.5:4b</code> of <code>qwen3:4b</code> (kleiner = sneller, minder slim).
       </div>
     </div>
     <div id="cloudBlk" style="display:none">
@@ -301,6 +301,11 @@ function handle(ev) {
       addMsg("sys", escapeHtml(ev.text));
       break;
     case "error": addMsg("err", escapeHtml(ev.text)); break;
+    case "install":
+      $("#ollamaTest").textContent = "📦 " + ev.msg;
+      $("#ollamaTest").style.color = ev.state && ev.state.msg === "klaar"
+        ? "var(--ok)" : "var(--txt)";
+      break;
     case "running":
       busy = ev.on;
       $("#busytxt").textContent = ev.on ? "🤖 AI denkt…" : "";
@@ -549,10 +554,12 @@ $("#testOllama").onclick = async () => {
     const r = await fetch("/api/ollama-check");
     const j = await r.json();
     if (j.ok) {
-      box.innerHTML = `✅ Ollama draait! Modellen: <b>${j.models.length ? j.models.join(", ") : "geen — draai: ollama pull qwen3:4b"}</b>`;
+      box.innerHTML = `✅ Ollama draait! Modellen: <b>${j.models.length ? j.models.join(", ") : "geen — de app installeert het automatisch"}</b>`;
       box.style.color = "var(--ok)";
     } else {
-      box.textContent = "❌ Ollama niet bereikbaar — start de Ollama-app (Start-menu → Ollama).";
+      box.textContent = "❌ Ollama niet bereikbaar"
+        + (j.install && j.install.msg ? ` — status: ${j.install.msg}` : "")
+        + ". De app installeert hem automatisch bij eerste start.";
       box.style.color = "var(--bad)";
     }
   } catch (e) {

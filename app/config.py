@@ -8,7 +8,9 @@ SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
 
 DEFAULTS = {
     "provider": "lokaal",  # "lokaal" (Ollama) of "claude" (cloud, optioneel)
-    "model": "qwen3:4b",
+    # Beste lokale keuze voor het besturen van apparaten op 8 GB RAM:
+    # tool-calling + thinking + vision, met context ~3,6 GB.
+    "model": "qwen3.5:4b",
     "ollama_url": "http://127.0.0.1:11434",
     "claude_model": "claude-sonnet-5",      # cloud: snel + slim
     "claude_api_key": "",                   # optioneel, uit de sidebar

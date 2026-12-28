@@ -194,7 +194,7 @@ Jouw voorkeur: **lokaal op je eigen laptop, lichte versie, ~50 GB**. Dit landsch
 
 **Hardware-beslecht (2026-12-20):** de laptop heeft **8 GB RAM** (≈7,4 GB in gebruik — opschonen gestart), GPU nog te checken via `Get-CimInstance Win32_VideoController | Select Name`. Gevolgen:
 
-- **Prototype-model: `qwen3:4b`** (~2,4 GB) — het kleinste model dat betrouwbaar tool-calling doet; volledig instelbaar in de settings.
+- **Prototype-model: `qwen3.5:4b`** (~3,3 GB) — de beste 4B-klasse voor het besturen van apparaten: tool-calling + thinking + **vision** (kan scherminhoud zien), en past comfortabel in 8 GB RAM (~3,6 GB met context). Volledig instelbaar in de settings.
 - Het model wordt met `keep_alive` **automatisch uitgeladen bij inactiviteit** → RAM komt terug zodra de AI niet denkt.
 - De app zelf is RAM-lean (< 300 MB excl. model) en krijgt een **Systeem-paneel**: top-geheugenverbruikers + beëindigen. Eerlijke "RAM-booster": geen placebo-magie, wél echte winst (plus: startup-apps dicht).
 - Echte oplossing op termijn: **RAM van 8 → 16 GB** (goedkoopste upgrade die er is).
@@ -289,7 +289,7 @@ Regel per fase: **één ding dat werkt en je kan laten zien**, daarna pas de vol
 Na het eerste prototype (fase 1, werkend) kwam je met een grotere visie, geïnspireerd door **Open Ultron** (codeWithNitish01), gebouwd op Stanford's **OpenJarvis**: een stem-assistent die met zijn eigen cursor door apps en games lopen, offline kan, en 24/7 aanwezig is. Dit hoofdstuk vangt die visie op en zet hem in ons faseringsmodel.
 
 ### 11.1 Wat er vandaag al is gebouwd
-- **Dual-motor**: `provider = lokaal | claude` in de sidebar. Lokaal = Ollama (`qwen3:4b`), offline, privacy-vrij. Claude = cloud (`claude-sonnet-5` standaard), snel + slim, vereist een API-sleutel (optioneel). Beide gebruiken exact dezelfde tools en machtegingen — de motor is verwisselbaar.
+- **Dual-motor**: `provider = lokaal | claude` in de sidebar. Lokaal = Ollama (`qwen3.5:4b`, **auto-geïnstalleerd bij eerste start**), offline, privacy-vrij. Claude = cloud (`claude-sonnet-5` standaard), snel + slim, vereist een API-sleutel (optioneel). Beide gebruiken exact dezelfde tools en machtegingen — de motor is verwisselbaar. **Ollama hoeft niet handmatig te installeren**: de app installeert hem stil en downloadt het model zelf.
 - **Zichtbaarheid**: achtergrond is nu zwart met **dunne lijnen in bewegende geel/donkergroen mist** die reageren op de AI-status (rustig → denkend → handelend). De AI-cursor toont **wat hij doet** (`denkt` / `beweegt` / `typt` / `praat` / `BEVROREN`) — zowel in de web-UI als op de echte cursor via de overlay.
 
 ### 11.2 De grote visie (vrij naar Ultron, in onze faseren)

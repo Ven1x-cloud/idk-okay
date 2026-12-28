@@ -14,6 +14,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import input_control, overlay
+from . import ollama_auto
 from .agent import agent
 from .config import MOCK, settings, update_settings
 from .permissions import perm, set_emit
@@ -44,6 +45,17 @@ def _overlay_status(ev: dict):
     return None
 
 
+async def _ensure_ollama(on_msg, model: str) -> None:
+    """Zelf-installatie in een aparte thread, met UI-events."""
+    import threading
+
+    def _run():
+        await_ok = ollama_auto.ensure(model, on_msg)
+
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+
+
 async def emit(event: dict) -> None:
     st = _overlay_status(event)
     if st is not None:
@@ -64,6 +76,18 @@ app = FastAPI()
 async def _startup() -> None:
     _loop["loop"] = asyncio.get_running_loop()
     overlay.start()
+    # Automatisch Ollama + model installeren (gebruiker hoeft niets te doen)
+    if not MOCK and not ollama_auto.check_running():
+        loop = _loop["loop"]
+
+        def _msg(text):
+            loop.call_soon_threadsafe(
+                lambda t=text: asyncio.ensure_future(
+                    emit({"type": "install", "msg": t,
+                          "state": ollama_auto.state()})))
+        loop.call_soon_threadsafe(
+            lambda: asyncio.ensure_future(
+                _ensure_ollama(_msg, settings["model"])))
     # Globale panic-hotkey (Windows): Ctrl+Alt+Shift+Q — buiten de AI om
     try:
         import keyboard
@@ -181,14 +205,15 @@ async def api_ollama_check():
     """Vertelt de gebruiker of Ollama draait en welke modellen er zijn."""
     import requests as req
 
+    install = ollama_auto.state()
     try:
         s = req.Session()
         s.trust_env = False
         r = s.get(settings["ollama_url"].rstrip("/") + "/api/tags", timeout=4)
         models = [m.get("name", "?") for m in r.json().get("models", [])]
-        return {"ok": True, "models": models}
+        return {"ok": True, "models": models, "install": install}
     except Exception as e:
-        return {"ok": False, "error": str(e)[:200]}
+        return {"ok": False, "error": str(e)[:200], "install": install}
 
 
 @app.get("/api/claude-check")
