@@ -23,7 +23,31 @@ clients: set[WebSocket] = set()
 _loop: dict = {}
 
 
+def _overlay_status(ev: dict):
+    """Vertaal een event naar korte cursor-status (denkt/beweegt/typt…)."""
+    t = ev.get("type")
+    if t == "running":
+        return "denkt" if ev.get("on") else ""
+    if t == "cursor":
+        return "beweegt"
+    if t == "action":
+        txt = ev.get("text", "")
+        if "type_text" in txt or "getypt" in txt:
+            return "typt"
+        if "mouse" in txt:
+            return "beweegt"
+        return "doet iets"
+    if t == "chat":
+        return "praat"
+    if t == "panic":
+        return "BEVROREN"
+    return None
+
+
 async def emit(event: dict) -> None:
+    st = _overlay_status(event)
+    if st is not None:
+        overlay.set_status(st)
     for ws in list(clients):
         try:
             await ws.send_json(event)
@@ -77,6 +101,9 @@ async def ws_endpoint(ws: WebSocket):
             "switches": settings["switches"],
             "panic": perm.panic,
             "overlay": overlay.is_running(),
+            "provider": settings.get("provider", "lokaal"),
+            "claude_model": settings.get("claude_model", ""),
+            "cloud_key_set": bool(settings.get("claude_api_key", "").strip()),
         })
         for cap, exp in perm.grants.items():
             await ws.send_json({"type": "grant", "capability": cap, "expires": exp})
@@ -135,7 +162,10 @@ async def api_post_settings(body: dict):
     await emit({"type": "status", "model": settings["model"], "mock": MOCK,
                 "cursor_name": settings["cursor_name"],
                 "cursor_color": settings["cursor_color"],
-                "switches": settings["switches"], "panic": perm.panic})
+                "switches": settings["switches"], "panic": perm.panic,
+                "provider": settings.get("provider", "lokaal"),
+                "claude_model": settings.get("claude_model", ""),
+                "cloud_key_set": bool(settings.get("claude_api_key", "").strip())})
     await emit({"type": "cursor", **_cursor_payload()})
     return {"ok": True}
 
@@ -157,6 +187,33 @@ async def api_ollama_check():
         r = s.get(settings["ollama_url"].rstrip("/") + "/api/tags", timeout=4)
         models = [m.get("name", "?") for m in r.json().get("models", [])]
         return {"ok": True, "models": models}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
+
+
+@app.get("/api/claude-check")
+async def api_claude_check():
+    """Test of de Claude-sleutel werkt (1 token, geen kosten van betekenis)."""
+    import requests as req
+
+    key = settings.get("claude_api_key", "").strip()
+    if not key:
+        return {"ok": False, "error": "Nog geen sleutel ingevuld."}
+    try:
+        s = req.Session()
+        s.trust_env = False
+        r = s.post(
+            settings.get("claude_base_url", "https://api.anthropic.com").rstrip("/")
+            + "/v1/messages",
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01",
+                     "content-type": "application/json"},
+            json={"model": settings.get("claude_model", "claude-sonnet-5"),
+                  "max_tokens": 1, "messages": [{"role": "user", "content": "ok"}]},
+            timeout=20,
+        )
+        if r.status_code == 200:
+            return {"ok": True, "model": settings.get("claude_model")}
+        return {"ok": False, "error": f"HTTP {r.status_code}: {r.text[:160]}"}
     except Exception as e:
         return {"ok": False, "error": str(e)[:200]}
 

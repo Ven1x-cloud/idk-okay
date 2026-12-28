@@ -10,12 +10,17 @@ import time
 from . import input_control
 from .config import settings
 
-_state = {"x": 400, "y": 300}
+_state = {"x": 400, "y": 300, "status": ""}
 _thread = None
 
 
 def set_pos(x: int, y: int) -> None:
     _state["x"], _state["y"] = x, y
+
+
+def set_status(text: str) -> None:
+    """Korte status onder de naam: denkt / beweegt / typt / wacht…"""
+    _state["status"] = str(text or "")[:24]
 
 
 def _loop() -> None:
@@ -68,18 +73,20 @@ def _loop() -> None:
         def tick():
             color = settings.get("cursor_color", "#7c5cff")
             name = settings.get("cursor_name", "AI")
+            status = _state.get("status", "")
             x, y = _state["x"], _state["y"]
             canvas.delete("all")
             # pijl (eigen muis)
             pts = [x, y, x, y + 22, x + 5, y + 17, x + 9, y + 26,
                    x + 13, y + 24, x + 9, y + 15, x + 16, y + 15]
             canvas.create_polygon(pts, fill=color, outline="#111111", width=1)
-            # naamlabel
-            tw = max(34, 8 * len(name) + 14)
+            # naamlabel (+ status eronder)
+            label = name + (f"  ·  {status}" if status else "")
+            tw = max(34, 8 * len(label) + 14)
             lx, ly = x + 18, y + 22
             canvas.create_rectangle(lx, ly, lx + tw, ly + 20,
                                     fill=color, outline="#111111", width=1)
-            canvas.create_text(lx + tw / 2, ly + 10, text=name,
+            canvas.create_text(lx + tw / 2, ly + 10, text=label,
                                fill="#ffffff", font=("Segoe UI", 10, "bold"))
             root.after(33, tick)
 

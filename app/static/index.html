@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI-muis — prototype</title>
 <style>
-  :root { --bg:#0e0f13; --panel:#16181f; --panel2:#1c1f28; --line:#2a2e3a;
-          --txt:#e8eaf0; --dim:#8b90a0; --acc:#7c5cff; --ok:#3ddc84; --warn:#ffb454; --bad:#ff5c7a; }
+  :root { --bg:#050607; --panel:#0b0d0a; --panel2:#12150e; --line:#232a1c;
+          --txt:#eef3e4; --dim:#9aa78c; --acc:#ffd24a; --acc2:#2f8f4e;
+          --ok:#6fdc8c; --warn:#ffb454; --bad:#ff5c7a; }
   * { box-sizing:border-box; margin:0; padding:0; }
   body { background:var(--bg); color:var(--txt); font:14px/1.45 "Segoe UI",system-ui,sans-serif;
          height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  /* geanimeerde mist-achtergrond (zwart + geel/donkergroen lijnen) */
+  #bg { position:fixed; inset:0; z-index:-1; width:100%; height:100%; opacity:.85; }
   header { display:flex; align-items:center; gap:14px; padding:10px 16px;
            background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:15px; font-weight:600; }
@@ -92,9 +95,11 @@
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 <header>
   <h1>🖱️ AI-muis</h1>
   <span id="status"><span class="dot" id="dot"></span><span id="statustxt">verbinden…</span></span>
+  <span class="badge" id="provbadge" style="background:var(--acc2)">lokaal</span>
   <span class="badge" id="mockbadge" style="display:none">MOCK</span>
   <span class="spacer"></span>
   <span id="busytxt" style="color:var(--dim);font-size:12px"></span>
@@ -120,14 +125,41 @@
     <div class="field">Naam <input type="text" id="cname" maxlength="16"></div>
     <div class="field">Kleur <input type="color" id="ccolor"></div>
 
-    <h3>🧠 Model</h3>
-    <div class="field">Naam <input type="text" id="model" placeholder="qwen3:4b" spellcheck="false"></div>
-    <button id="saveModel" style="width:100%">💾 Model opslaan</button>
-    <button id="testOllama" style="width:100%;margin-top:6px">🔧 Test Ollama-verbinding</button>
-    <div class="ramtxt" id="ollamaTest" style="margin-top:6px"></div>
-    <div class="ramtxt" style="margin-top:6px">
-      Te traag? Probeer <code>qwen3:1.7b</code> — kleiner = sneller, minder slim.
-      Vergeet niet eerst <code>ollama pull qwen3:1.7b</code>.
+    <h3>🧠 Motor</h3>
+    <div class="field">Modus
+      <select id="provider" style="flex:1">
+        <option value="lokaal">💻 Lokaal (Ollama, offline)</option>
+        <option value="claude">☁️ Claude (cloud, snel + slim)</option>
+      </select>
+    </div>
+    <div id="lokBlk">
+      <div class="field">Model <input type="text" id="model" placeholder="qwen3:4b" spellcheck="false"></div>
+      <button id="saveModel" style="width:100%">💾 Model opslaan</button>
+      <button id="testOllama" style="width:100%;margin-top:6px">🔧 Test Ollama-verbinding</button>
+      <div class="ramtxt" id="ollamaTest" style="margin-top:6px"></div>
+      <div class="ramtxt" style="margin-top:6px">
+        Te traag? Probeer <code>qwen3:1.7b</code> — kleiner = sneller, minder slim.
+        Vergeet niet eerst <code>ollama pull qwen3:1.7b</code>.
+      </div>
+    </div>
+    <div id="cloudBlk" style="display:none">
+      <div class="field">Model
+        <select id="claudeModel" style="flex:1">
+          <option value="claude-sonnet-5">claude-sonnet-5 (snel + slim)</option>
+          <option value="claude-haiku-4-5">claude-haiku-4-5 (heel snel)</option>
+          <option value="claude-opus-5">claude-opus-5 (_diep, traag_)</option>
+        </select>
+      </div>
+      <div class="field">API-sleutel
+        <input type="password" id="apiKey" placeholder="sk-ant-…" spellcheck="false" style="flex:1">
+      </div>
+      <button id="saveCloud" style="width:100%">💾 Cloud opslaan</button>
+      <button id="testClaude" style="width:100%;margin-top:6px">🔧 Test Claude-verbinding</button>
+      <div class="ramtxt" id="claudeTest" style="margin-top:6px"></div>
+      <div class="ramtxt" style="margin-top:6px">
+        Sleutel: <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.
+        Alleen in de cloud-modus verstuurt de app je tekst naar Claude; lokaal blijft alles op je laptop.
+      </div>
     </div>
 
     <h3>💻 Systeem (RAM)</h3>
@@ -147,6 +179,7 @@
              fill="var(--acc)" stroke="#111" stroke-width="1.2"/>
   </svg>
   <span class="lbl" id="aiLbl" style="background:var(--acc)">AI</span>
+  <span class="lbl" id="aiStatus" style="background:var(--acc2);top:44px;display:none"></span>
 </div>
 
 <script>
@@ -158,6 +191,50 @@ const grantTimers = {};
 
 const CAPS = [["muis","Muis"],["toetsenbord","Toetsenbord"],["bestanden","Bestanden"],
               ["shell","Shell / terminal"],["internet","Internet"],["apps","Apps openen"]];
+
+/* ---------- geanimeerde mist-achtergrond ---------- */
+const bg = document.getElementById("bg");
+const bctx = bg.getContext("2d");
+let bgT = 0, mood = "idle";           // idle | thinking | acting
+function sizeBg(){ bg.width = innerWidth; bg.height = innerHeight; }
+addEventListener("resize", sizeBg); sizeBg();
+function drawBg() {
+  requestAnimationFrame(drawBg);
+  if (document.hidden) return;
+  const w = bg.width, h = bg.height;
+  bctx.clearRect(0, 0, w, h);
+  bgT += mood === "acting" ? 0.05 : mood === "thinking" ? 0.018 : 0.006;
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const baseY = h * (0.12 + 0.76 * i / (n - 1));
+    const amp = 18 + i * 9;
+    bctx.beginPath();
+    for (let x = 0; x <= w; x += 8) {
+      const y = baseY + Math.sin(x * 0.006 + bgT * (1 + i * 0.12)) * amp
+                       + Math.sin(x * 0.0021 - bgT * 0.6 + i) * amp * 0.55;
+      x === 0 ? bctx.moveTo(x, y) : bctx.lineTo(x, y);
+    }
+    const g = bctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, "rgba(255,210,74,0.06)");
+    g.addColorStop(0.45, "rgba(120,200,110,0.14)");
+    g.addColorStop(1, "rgba(47,143,78,0.07)");
+    bctx.strokeStyle = g;
+    bctx.lineWidth = 1.1;
+    bctx.shadowColor = mood === "acting" ? "rgba(255,210,74,0.55)"
+                                          : "rgba(120,200,110,0.45)";
+    bctx.shadowBlur = mood === "acting" ? 16 : 9;
+    bctx.stroke();
+  }
+}
+drawBg();
+function setMood(m) { mood = m; }
+
+/* ---------- cursor-status ---------- */
+function setCursorStatus(txt) {
+  const el = $("#aiStatus");
+  if (!txt) { el.style.display = "none"; return; }
+  el.textContent = txt; el.style.display = "block";
+}
 
 function addMsg(cls, html) {
   const d = document.createElement("div");
@@ -199,6 +276,13 @@ function handle(ev) {
     case "status":
       $("#statustxt").textContent = "model: " + ev.model;
       $("#mockbadge").style.display = ev.mock ? "" : "none";
+      applyProvider(ev.provider);
+      if (ev.claude_model && document.activeElement !== $("#claudeModel"))
+        $("#claudeModel").value = ev.claude_model;
+      if (ev.cloud_key_set) {
+        $("#apiKey").placeholder = "sk-ant-… (opgeslagen)";
+        $("#claudeTest").innerHTML = "";
+      }
       if (ev.cursor_name) { $("#cname").value = ev.cursor_name; $("#aiLbl").textContent = ev.cursor_name; }
       if (ev.cursor_color) { $("#ccolor").value = ev.cursor_color; setCursorColor(ev.cursor_color); }
       if (ev.model && document.activeElement !== $("#model")) $("#model").value = ev.model;
@@ -210,17 +294,33 @@ function handle(ev) {
       break;
     case "chat":
       addMsg(ev.role === "user" ? "user" : "ai", escapeHtml(ev.text));
+      setMood("idle");
+      setCursorStatus(ev.role === "ai" ? "praat" : "");
       break;
     case "hint":
       addMsg("sys", escapeHtml(ev.text));
       break;
-    case "action": addAction(ev.text); break;
     case "error": addMsg("err", escapeHtml(ev.text)); break;
     case "running":
       busy = ev.on;
       $("#busytxt").textContent = ev.on ? "🤖 AI denkt…" : "";
       $("#sendBtn").disabled = ev.on;
-      if (!ev.on) refreshSystem();
+      if (ev.on) { setMood("thinking"); setCursorStatus("denkt"); }
+      else { setMood("idle"); setCursorStatus(""); refreshSystem(); }
+      break;
+    case "action":
+      addAction(ev.text);
+      setMood("acting");
+      setCursorStatus(/type_text|getypt/.test(ev.text) ? "typt" : "beweegt");
+      break;
+    case "cursor":
+      setMood("acting");
+      moveAiCursor(ev);
+      break;
+    case "panic":
+      panicOn = ev.on; renderPanic();
+      setMood("idle");
+      setCursorStatus(ev.on ? "BEVROREN" : "");
       break;
     case "approval": showApproval(ev); break;
     case "approval_resolved": {
@@ -234,8 +334,6 @@ function handle(ev) {
       renderGrants();
       break;
     case "audit": addLog(ev.entry); break;
-    case "panic": panicOn = ev.on; renderPanic(); break;
-    case "cursor": moveAiCursor(ev); break;
   }
 }
 function escapeHtml(s) {
@@ -405,6 +503,44 @@ $("#saveModel").onclick = async () => {
   if (!m) return;
   await postSettings({model: m});
   addMsg("sys", `Model opgeslagen: ${escapeHtml(m)} — nieuwe vragen gebruiken dit.`);
+};
+/* ---------- motorkeuze (lokaal / claude) ---------- */
+function applyProvider(p) {
+  const cloud = p === "claude";
+  $("#cloudBlk").style.display = cloud ? "" : "none";
+  $("#lokBlk").style.display = cloud ? "none" : "";
+  const b = $("#provbadge");
+  b.textContent = cloud ? "☁️ claude" : "💻 lokaal";
+  b.style.background = cloud ? "var(--acc2)" : "var(--panel2)";
+  if (document.activeElement !== $("#provider")) $("#provider").value = cloud ? "claude" : "lokaal";
+}
+$("#provider").onchange = e => {
+  postSettings({provider: e.target.value});
+  applyProvider(e.target.value);
+  addMsg("sys", e.target.value === "claude"
+    ? "Motor: ☁️ Claude (cloud). Lokale modellen worden dan niet gebruikt."
+    : "Motor: 💻 lokaal (Ollama). Alles blijft op je laptop.");
+};
+$("#saveCloud").onclick = async () => {
+  await postSettings({claude_model: $("#claudeModel").value,
+                      claude_api_key: $("#apiKey").value.trim()});
+  addMsg("sys", "Cloud-instellingen opgeslagen.");
+};
+$("#testClaude").onclick = async () => {
+  const box = $("#claudeTest");
+  box.style.color = "var(--txt)";
+  box.textContent = "testen…";
+  try {
+    const r = await fetch("/api/claude-check");
+    const j = await r.json();
+    if (j.ok) {
+      box.textContent = `✅ Claude werkt (${j.model}) — zet de motor op 'claude'.`;
+      box.style.color = "var(--ok)";
+    } else {
+      box.textContent = "❌ " + (j.error || "mislukt");
+      box.style.color = "var(--bad)";
+    }
+  } catch (e) { box.textContent = "❌ test mislukt: " + e; box.style.color = "var(--bad)"; }
 };
 $("#testOllama").onclick = async () => {
   const box = $("#ollamaTest");

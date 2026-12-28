@@ -206,6 +206,8 @@ Jouw voorkeur: **lokaal op je eigen laptop, lichte versie, ~50 GB**. Dit landsch
 
 **Kimi/Moonshot:** hun recente modellen zijn 1T+ parameters en draaien niet op een laptop. Als je toch "Kimi-achtige" kwaliteit wil: dat kan later als *optionele* API-switch in de settings (dan is het hybrid), maar v1 bouwen we op lokaal — precies zoals je vroeg.
 
+**Update 2026-12-28 — dual-motor (lokaal + cloud):** na het prototype is er een tweede motor bij: **Claude (cloud)** als *optionele* modus naast het lokale model. Waarom: op een 8 GB-laptop is lokaal wat primitief (traag, klein model); met wifi is de cloud veel sneller en slimmer, terwijl lokaal de basis blijft voor offline + privacy. Zie §11 voor de architectuur en risico's.
+
 ---
 
 ## 7. UX-details die jij noemde
@@ -280,4 +282,43 @@ Regel per fase: **één ding dat werkt en je kan laten zien**, daarna pas de vol
 
 ---
 
-*Volgende stap: jullie leveren antwoorden op §10 (vooral hardware), dan zetten we fase 1 op: eerste werkende prototype met zichtbare AI-cursor.*
+---
+
+## 11. Update 2026-12-28 — "de app helemaal veranderen": dual-motor + Ultron-visie
+
+Na het eerste prototype (fase 1, werkend) kwam je met een grotere visie, geïnspireerd door **Open Ultron** (codeWithNitish01), gebouwd op Stanford's **OpenJarvis**: een stem-assistent die met zijn eigen cursor door apps en games lopen, offline kan, en 24/7 aanwezig is. Dit hoofdstuk vangt die visie op en zet hem in ons faseringsmodel.
+
+### 11.1 Wat er vandaag al is gebouwd
+- **Dual-motor**: `provider = lokaal | claude` in de sidebar. Lokaal = Ollama (`qwen3:4b`), offline, privacy-vrij. Claude = cloud (`claude-sonnet-5` standaard), snel + slim, vereist een API-sleutel (optioneel). Beide gebruiken exact dezelfde tools en machtegingen — de motor is verwisselbaar.
+- **Zichtbaarheid**: achtergrond is nu zwart met **dunne lijnen in bewegende geel/donkergroen mist** die reageren op de AI-status (rustig → denkend → handelend). De AI-cursor toont **wat hij doet** (`denkt` / `beweegt` / `typt` / `praat` / `BEVROREN`) — zowel in de web-UI als op de echte cursor via de overlay.
+
+### 11.2 De grote visie (vrij naar Ultron, in onze faseren)
+| # | Wens | Hoe | Fase |
+|---|------|-----|------|
+| 1 | **Browser zonder focus-verlies** | AI werkt in een tab zonder dat jij uit Minecraft/Word valt; als dat niet kan, vraagt hij of hij de tab in een eigen venster zet | **2** (venster-detectie + focus-check) |
+| 2 | **Mappen met toestemming** | Je wijst een map aan; de AI kan erin lezen/schrijven/uitvoeren | **3** (nieuwe toolset `bestanden`, per-map grant) |
+| 3 | **Programmeren / foto's maken** | Bouwen van kleine tools en bewerken van beeld | **3–4** |
+| 4 | **Games besturen** | AI speelt mee (voorbeeld uit de video) | **4** (langdurige, real-time controle) |
+| 5 | **24/7 zuinig** | Draait zo lang mogelijk mee; laptop uit = weg; laptop aan = terug | **4** (tray + watchdog + autostart) |
+| 6 | **Stem** (Ultron-like) | Spraakin- en uitvoer | **5** |
+| 7 | **Telefoon** | Zie je laptop vanaf de bank, stuur commando's, noodstop | **5** |
+
+### 11.3 Nieuwe risico's van de cloud-modus
+| # | Risico | Mitigatie |
+|---|---|---|
+| R18 | **Privacy**: tekst gaat naar een externe server | Alleen in cloud-modus; duidelijke badge; lokaal blijft default; nooit screenshots zonder expliciete toestemming |
+| R19 | **Kosten**: API-verbruik oplopend | Zachte limiet + waarschuwing; testknop checkt de sleutel; gebruik blijft klein (alleen chat, geen screenshot-spam) |
+| R20 | **Afhankelijkheid**: zonder wifi geen cloud | Automatisch terugvallen op lokaal (of melding) — nooit een blokade |
+| R21 | **Sleutel op schijf**: `settings.json` | Alleen lokaal opslaan, nooit meesturen naar de browser (alleen een "ingesteld"-vlag) |
+
+### 11.4 Roadmap (bijgewerkt)
+| Fase | Naam | Resultaat |
+|---|---|---|
+| **1** ✅ | Prototype | Werkt: chat, cursor, machtegingen, panic, RAM-panel, app-venster, dual-motor, mist-thema |
+| **2** | Zicht & focus | Screenshot/VLM, browser-functies, "tab → eigen venster"-vraag |
+| **3** | Mappen & bouwen | Toegewezen mappen, bestanden-toolset, echt programmeren |
+| **4** | 24/7 + games | Tray, watchdog, autostart, real-time game-besturing |
+| **5** | Telefoon + stem | PWA (LAN), spraak |
+| **6** | Hardening | Prompt-injectie-tests, sandbox, signing, pen-test |
+
+*Volgende stap: fase 2 — de AI scherm laten zien (VLM) en de browser-functies. Eerst even jouw ervaring met de cloud-modus en het thema.*

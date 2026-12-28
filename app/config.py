@@ -7,8 +7,12 @@ from pathlib import Path
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
 
 DEFAULTS = {
+    "provider": "lokaal",  # "lokaal" (Ollama) of "claude" (cloud, optioneel)
     "model": "qwen3:4b",
     "ollama_url": "http://127.0.0.1:11434",
+    "claude_model": "claude-sonnet-5",      # cloud: snel + slim
+    "claude_api_key": "",                   # optioneel, uit de sidebar
+    "claude_base_url": "https://api.anthropic.com",
     "keep_alive": "5m",  # model uitladen bij inactiviteit -> RAM terug
     "cursor_name": "AI",
     "cursor_color": "#7c5cff",
@@ -60,7 +64,8 @@ def save_settings() -> None:
 def update_settings(patch: dict) -> dict:
     """Wijzig alleen toegestane sleutels (de AI krijgt dit nooit als tool)."""
     global _settings
-    allowed_top = {"model", "ollama_url", "keep_alive", "cursor_name", "cursor_color"}
+    allowed_top = {"provider", "model", "ollama_url", "keep_alive", "cursor_name",
+                   "cursor_color", "claude_model", "claude_api_key", "claude_base_url"}
     with _lock:
         for k, v in (patch or {}).items():
             if k in allowed_top and isinstance(v, (str, int)):

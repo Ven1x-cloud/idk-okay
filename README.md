@@ -34,9 +34,11 @@ Dan tekent de AI een vierkantje met z'n cursor zonder dat Ollama nodig is — ha
 | Onderdeel | Wat het doet |
 |---|---|
 | **Chat** | Jij geeft opdrachten, AI antwoordt + actie-feed |
-| **AI-cursor** | Gekleurde cursor + naamlabel (instelbaar) die z'n eigen "muis" heeft |
+| **AI-cursor** | Gekleurde cursor + naamlabel (instelbaar) die z'n eigen "muis" heeft, met live-status (*denkt · beweegt · typt · praat · BEVROREN*) |
+| **Mist-achtergrond** | Zwarte achtergrond met dunne lijnen in langzaam bewegende geel/donkergroen gloed; de lijnen reageren op wat de AI doet |
+| **Dual-motor** | 💻 *Lokaal* (Ollama, offline) of ☁️ *Claude* (cloud, snel + slim) — in de sidebar te wisselen |
 | **Machtegingen** | Switches: uit / vragen / aan. Bij "vragen" krijg je een kaart: *Toestaan 1 min · 5 min · Weiger* |
-| **Paniek** | 🔴-knop in de app bevriest alles direct |
+| **Paniek** | 🔴-knop in de app bevriest alles direct (+ hotkey) |
 | **Systeem** | RAM-stand + grootste verbruikers beëindigen |
 | **Audit-log** | Elke actie wordt vastgelegd (append-only) |
 
@@ -46,6 +48,15 @@ Dan tekent de AI een vierkantje met z'n cursor zonder dat Ollama nodig is — ha
 - De AI heeft **geen tool** om z'n eigen machtegingen te wijzigen (architectuur, geen prompt).
 - Het model draait lokaal op `127.0.0.1` — geen cloud.
 - ⚠️ Prototype: de web-UI luistert op alle interfaces zodat de preview werkt. **Niet blootstellen aan internet** — pas na fase 5 (token + TLS) komt er iets publieks.
+
+## Twee motoren: lokaal of Claude-cloud
+
+In de sidebar (🧠 Motor) kies je de modus:
+
+- 💻 **Lokaal (standaard)** — Ollama op je laptop. Werkt offline, alles blijft op je apparaat, gratis. Op 8 GB is het traag (zie hieronder).
+- ☁️ **Claude (cloud)** — veel sneller en slimmer. Vereist een API-sleutel van [console.anthropic.com](https://console.anthropic.com/settings/keys). Alleen in deze modus verstuurt de app je tekst naar Claude; alles draait dan nog steeds via dezelfde machtegingen (de AI kan nog steeds niet zomaar klikken).
+
+Beide motoren gebruiken dezelfde tools, switches en audit-log. Zonder wifi val je gewoon terug op lokaal.
 
 ## Snelheid op een 8 GB-laptop (eerlijk)
 
@@ -57,11 +68,12 @@ Dan tekent de AI een vierkantje met z'n cursor zonder dat Ollama nodig is — ha
   Get-CimInstance Win32_VideoController | Select-Object Name
   ```
   Ollama gebruikt die dan automatisch — vaak 5-10× sneller.
+- **Nog sneller (zonder GPU):** zet de motor op ☁️ Claude in de sidebar (heeft alleen wifi + sleutel nodig).
 
 ## Bekende beperkingen (fase 1)
 
-- Scherm "zien" (screenshot) komt in fase 3.
-- Globale panic-hotkey (Ctrl+Alt+Shift+Q) volgt; nu de 🔴-knop.
+- Scherm "zien" (screenshot) komt in fase 2.
+- Browser-functies (tab → eigen venster), mappen met toestemming en games komen in fases 2–4 (zie docs/ONTWERP.md §11).
 - Fysiek is er één muis: de AI pauzeert als jij de muis pakt (jij hebt voorrang).
 
 ## Systeemeisen
