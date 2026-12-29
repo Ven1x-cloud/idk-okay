@@ -116,6 +116,20 @@
   /* ---------- rechter sidebar (groter, zonder emoji's) ---------- */
   #right { background:var(--panel); border-left:1px solid var(--line);
            overflow-y:auto; padding:14px; }
+  /* Overclock-knop: blauw/paars overgang, grijs zonder wifi */
+  #overclock { width:100%; padding:15px 16px; font-size:15px; font-weight:600;
+               border:none; border-radius:12px; cursor:pointer; color:#fff;
+               margin-bottom:16px; position:relative; overflow:hidden;
+               display:flex; align-items:center; justify-content:center; gap:8px;
+               transition:box-shadow .3s, transform .15s; }
+  #overclock.wifi { background:linear-gradient(135deg,#4a7bff 0%,#7a4dff 60%,#9b4dff 100%);
+                    box-shadow:0 0 20px rgba(120,90,255,.45), inset 0 1px 0 rgba(255,255,255,.25); }
+  #overclock.wifi.on { box-shadow:0 0 26px rgba(111,220,140,.55), inset 0 1px 0 rgba(255,255,255,.3);
+                       background:linear-gradient(135deg,#2f8f4e 0%,#4a7bff 60%,#7a4dff 100%); }
+  #overclock.wifi:hover { transform:translateY(-1px); }
+  #overclock.off { background:#2f333b; color:#6b717c; cursor:not-allowed;
+                   box-shadow:none; }
+  #overclock .bol { font-size:17px; }
   #right h3 { font-size:11.5px; text-transform:uppercase; letter-spacing:.09em;
              color:var(--dim); margin:16px 0 8px; }
   #right h3:first-child { margin-top:0; }
@@ -263,6 +277,7 @@
 
   <!-- rechter sidebar: machtegingen + access-to-apps + toestemmingen -->
   <aside id="right">
+    <button id="overclock" class="off"><span class="bol">⚡</span> Overclock</button>
     <h3>Access</h3>
     <div id="switches"></div>
 
@@ -883,15 +898,49 @@ $("#saveModel").onclick = async () => {
   addMsg("sys", `Model opgeslagen: ${escapeHtml(m)} — nieuwe vragen gebruiken dit.`);
 };
 /* ---------- motorkeuze (lokaal / claude) ---------- */
+let currentProvider = "lokaal";
 function applyProvider(p) {
-  const cloud = p === "claude";
+  currentProvider = p || "lokaal";
+  const cloud = currentProvider === "claude";
   $("#cloudBlk").style.display = cloud ? "" : "none";
   $("#lokBlk").style.display = cloud ? "none" : "";
   const b = $("#provbadge");
   b.textContent = cloud ? "claude" : "lokaal";
   b.style.borderColor = cloud ? "var(--acc2)" : "var(--line)";
   if (document.activeElement !== $("#provider")) $("#provider").value = cloud ? "claude" : "lokaal";
+  refreshOverclock();
 }
+
+/* ---------- Overclock-knop: blauw/paars met wifi, grijs zonder ---------- */
+function refreshOverclock() {
+  const btn = $("#overclock");
+  const wifi = navigator.onLine;
+  const on = currentProvider === "claude";
+  btn.classList.remove("wifi", "off", "on");
+  if (!wifi) {
+    btn.classList.add("off");
+    btn.disabled = true;
+    btn.innerHTML = `<span class="bol">⚡</span> Overclock (geen wifi)`;
+  } else {
+    btn.classList.add("wifi");
+    if (on) btn.classList.add("on");
+    btn.disabled = false;
+    btn.innerHTML = on
+      ? `<span class="bol">⚡</span> Overclock · actief`
+      : `<span class="bol">⚡</span> Overclock`;
+  }
+}
+$("#overclock").onclick = () => {
+  if (!navigator.onLine) return;                 // grijs -> niet klikbaar
+  const next = currentProvider === "claude" ? "lokaal" : "claude";
+  postSettings({provider: next});
+  applyProvider(next);
+  addMsg("sys", next === "claude"
+    ? "⚡ Overclock ingeschakeld — Claude (cloud) is actief. Alles is nu sneller en beter."
+    : "Overclock uit — terug naar lokaal (Ollama, offline).");
+};
+addEventListener("online", refreshOverclock);
+addEventListener("offline", refreshOverclock);
 $("#provider").onchange = e => {
   postSettings({provider: e.target.value});
   applyProvider(e.target.value);
