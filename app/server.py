@@ -134,6 +134,8 @@ async def ws_endpoint(ws: WebSocket):
             "provider": settings.get("provider", "lokaal"),
             "claude_model": settings.get("claude_model", ""),
             "cloud_key_set": bool(settings.get("claude_api_key", "").strip()),
+            "apps_mode": settings.get("apps_mode", "all"),
+            "selected_apps": settings.get("selected_apps", []),
         })
         for cap, exp in perm.grants.items():
             await ws.send_json({"type": "grant", "capability": cap, "expires": exp})
@@ -195,7 +197,9 @@ async def api_post_settings(body: dict):
                 "switches": settings["switches"], "panic": perm.panic,
                 "provider": settings.get("provider", "lokaal"),
                 "claude_model": settings.get("claude_model", ""),
-                "cloud_key_set": bool(settings.get("claude_api_key", "").strip())})
+                "cloud_key_set": bool(settings.get("claude_api_key", "").strip()),
+                "apps_mode": settings.get("apps_mode", "all"),
+                "selected_apps": settings.get("selected_apps", [])})
     await emit({"type": "cursor", **_cursor_payload()})
     return {"ok": True}
 

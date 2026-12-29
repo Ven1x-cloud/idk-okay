@@ -15,6 +15,8 @@ DEFAULTS = {
     "claude_model": "claude-sonnet-5",      # cloud: snel + slim
     "claude_api_key": "",                   # optioneel, uit de sidebar
     "claude_base_url": "https://api.anthropic.com",
+    "apps_mode": "all",   # all | all_except_system | all_but_no_browser | all_except_browser_system | selected
+    "selected_apps": [],  # bij apps_mode=selected: naamlijst van toegestemd apps
     "keep_alive": "5m",  # model uitladen bij inactiviteit -> RAM terug
     "cursor_name": "AI",
     "cursor_color": "#7c5cff",
@@ -55,29 +57,33 @@ def load_settings() -> dict:
 
 def save_settings() -> None:
     with _lock:
-        try:
-            SETTINGS_PATH.write_text(
-                json.dumps(_settings, indent=2, ensure_ascii=False), "utf-8"
-            )
-        except Exception:
-            pass
+        data = json.dumps(_settings, indent=2, ensure_ascii=False)
+    # opslaan BUITEN de lock: update_settings neemt _lock en roept dit ook,
+    # en threading.Lock is niet re-entrant -> deadlock.
+    try:
+        SETTINGS_PATH.write_text(data, "utf-8")
+    except Exception:
+        pass
 
 
 def update_settings(patch: dict) -> dict:
     """Wijzig alleen toegestane sleutels (de AI krijgt dit nooit als tool)."""
     global _settings
     allowed_top = {"provider", "model", "ollama_url", "keep_alive", "cursor_name",
-                   "cursor_color", "claude_model", "claude_api_key", "claude_base_url"}
+                   "cursor_color", "claude_model", "claude_api_key", "claude_base_url",
+                   "apps_mode"}
     with _lock:
         for k, v in (patch or {}).items():
             if k in allowed_top and isinstance(v, (str, int)):
                 _settings[k] = str(v)
+            elif k == "selected_apps" and isinstance(v, list):
+                _settings["selected_apps"] = [str(x) for x in v]
             elif k == "switches" and isinstance(v, dict):
                 for cap, val in v.items():
                     if cap in _settings["switches"] and val in ("uit", "vraag", "aan"):
                         _settings["switches"][cap] = val
-        save_settings()
-        return _settings
+    save_settings()
+    return _settings
 
 
 MOCK = os.environ.get("MOCK_LLM", "0") == "1"
