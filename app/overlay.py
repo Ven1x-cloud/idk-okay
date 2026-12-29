@@ -35,8 +35,23 @@ def _loop() -> None:
     try:
         root.withdraw()
         root.update()
-        # schermgrootte bepalen via tkinter zelf (werkt ook op Linux met display)
-        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        # Grootte = WERKgebied (scherm minus taakbalk), zodat de taakbalk
+        # niet wordt weggedrukt door het always-on-top vol-scherm-venster.
+        sw, sh, ox, oy = root.winfo_screenwidth(), root.winfo_screenheight(), 0, 0
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                from ctypes import wintypes
+
+                SPI_GETWORKAREA = 0x0030
+                area = wintypes.RECT()
+                if ctypes.windll.user32.SystemParametersInfoW(
+                        SPI_GETWORKAREA, 0, ctypes.byref(area), 0):
+                    w, h = area.right - area.left, area.bottom - area.top
+                    if w > 0 and h > 0:
+                        sw, sh, ox, oy = w, h, area.left, area.top
+            except Exception:
+                pass
         root.overrideredirect(True)
         root.attributes("-topmost", True)
         MAGENTA = "#ff00ff"
@@ -45,7 +60,7 @@ def _loop() -> None:
                 root.attributes("-transparentcolor", MAGENTA)
             except Exception:
                 pass
-        root.geometry(f"{sw}x{sh}+0+0")
+        root.geometry(f"{sw}x{sh}+{ox}+{oy}")
         root.configure(bg=MAGENTA)
         canvas = tk.Canvas(root, width=sw, height=sh, bg=MAGENTA,
                            highlightthickness=0, bd=0)
