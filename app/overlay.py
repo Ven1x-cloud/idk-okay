@@ -116,6 +116,13 @@ def start() -> None:
     global _thread
     if sys.platform != "win32" and not __import__("os").environ.get("DISPLAY"):
         return  # headless sandbox: web-UI tekent de cursor
+    # Start op de échte muispositie (niet op een vaste startpositie)
+    try:
+        x, y = input_control.position()
+        if x or y:
+            _state["x"], _state["y"] = x, y
+    except Exception:
+        pass
     _thread = threading.Thread(target=_loop, daemon=True, name="ai-cursor-overlay")
     _thread.start()
 

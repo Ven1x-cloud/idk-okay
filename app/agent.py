@@ -10,7 +10,7 @@ import threading
 import time
 
 from . import history as history_mod
-from . import input_control
+from . import input_control, overlay
 from .config import MOCK, settings
 from .permissions import emit, perm
 
@@ -214,6 +214,8 @@ class Agent:
     async def _cursor_event(self) -> None:
         x, y = input_control.position()
         w, h, ox, oy = input_control.screen_size()
+        # De echte desktop-overlay-cursor moet meebewegen (visible in alle apps)
+        overlay.set_pos(x, y)
         await emit({"type": "cursor", "x": x, "y": y, "w": w, "h": h, "ox": ox, "oy": oy})
 
     async def _exec_tool(self, name: str, args: dict) -> str:
