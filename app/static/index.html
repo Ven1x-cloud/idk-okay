@@ -215,7 +215,10 @@
       </div>
       <div class="chat-head">
         <h2>Chat</h2>
-        <button id="chatExpand">Uitvouwen ▲</button>
+        <div style="display:flex;gap:8px">
+          <button id="historyClear" title="Wis de chatgeschiedenis van de AI">Wis geschiedenis</button>
+          <button id="chatExpand">Uitvouwen ▲</button>
+        </div>
       </div>
       <div id="chat"></div>
       <div id="inputbar">
@@ -652,6 +655,10 @@ function handle(ev) {
       setMood(ev.role === "ai" ? "speaking" : "idle");
       setCursorStatus(ev.role === "ai" ? "praat" : "");
       break;
+    case "history_cleared":
+      chat.innerHTML = "";
+      addMsg("sys", "Chatgeschiedenis gewist — de AI begint weer fris.");
+      break;
     case "hint":
       addMsg("sys", escapeHtml(ev.text));
       break;
@@ -998,6 +1005,29 @@ $("#msg").addEventListener("input", e => {
 renderGrants();
 refreshSystem();
 setInterval(refreshSystem, 8000);
+
+/* ---------- chatgeschiedenis: laden bij opstarten + wissen ---------- */
+async function loadHistory() {
+  try {
+    const r = await fetch("/api/history");
+    const j = await r.json();
+    const msgs = j.messages || [];
+    if (msgs.length) {
+      chat.innerHTML = "";
+      for (const m of msgs)
+        addMsg(m.role === "user" ? "user" : "ai", escapeHtml(m.content));
+    }
+  } catch (e) { /* geschiedenis is optioneel */ }
+}
+$("#historyClear").onclick = async () => {
+  if (!confirm("De chatgeschiedenis wissen? De AI forget hiermee wat eerder is gezegd.")) return;
+  try {
+    await fetch("/api/history", { method: "POST" });
+    chat.innerHTML = "";
+    addMsg("sys", "Chatgeschiedenis gewist — de AI begint weer fris.");
+  } catch (e) { addMsg("err", "Kon geschiedenis niet wissen."); }
+};
+loadHistory();
 connect();
 </script>
 </body>

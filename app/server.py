@@ -13,6 +13,7 @@ import psutil
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, Response
 
+from . import history as history_mod
 from . import input_control, overlay
 from . import ollama_auto
 from .agent import agent
@@ -267,6 +268,20 @@ async def api_claude_check():
 @app.get("/api/audit")
 async def api_audit(limit: int = 50):
     return {"entries": perm.audit_tail(limit)}
+
+
+@app.get("/api/history")
+async def api_history():
+    """Chatgeschiedenis van de AI (oldest first)."""
+    return {"messages": history_mod.load()}
+
+
+@app.post("/api/history")
+async def api_history_clear():
+    """Wis de chatgeschiedenis."""
+    history_mod.clear()
+    await emit({"type": "history_cleared"})
+    return {"ok": True}
 
 
 @app.get("/api/system")

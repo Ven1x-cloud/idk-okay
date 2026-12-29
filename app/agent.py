@@ -9,6 +9,7 @@ import os
 import threading
 import time
 
+from . import history as history_mod
 from . import input_control
 from .config import MOCK, settings
 from .permissions import emit, perm
@@ -287,10 +288,17 @@ class Agent:
             input_control.reset_injected()
             await self._cursor_event()
 
-            msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}]
+            # Chatgeschiedenis als context, zodat de AI weet wat eerder gezegd is
+            hist = history_mod.load() if not MOCK else []
+            msgs = [{"role": "system", "content": SYSTEM}]
+            msgs += [{"role": h.get("role", "user"), "content": h.get("content", "")}
+                     for h in hist]
+            msgs.append({"role": "user", "content": text})
+            history_mod.append("user", text)
             for _step in range(MAX_STEPS):
                 if perm.panic:
                     await emit({"type": "chat", "role": "ai", "text": "🛑 Panic actief — gestopt."})
+                    history_mod.append("assistant", "🛑 Panic actief — gestopt.")
                     break
                 resp = await self._chat(msgs)
                 content = resp.get("content") or ""
@@ -298,6 +306,7 @@ class Agent:
                 if not tool_calls:
                     if content:
                         await emit({"type": "chat", "role": "ai", "text": content})
+                        history_mod.append("assistant", content)
                     break
                 msgs.append({"role": "assistant", "content": content, "tool_calls": tool_calls})
                 for tc in tool_calls:
@@ -315,9 +324,11 @@ class Agent:
                     msgs.append({"role": "tool", "content": result, "tool_call_id": tc.get("id", "")})
                 if perm.panic:
                     await emit({"type": "chat", "role": "ai", "text": "🛑 Panic actief — gestopt."})
+                    history_mod.append("assistant", "🛑 Panic actief — gestopt.")
                     break
             else:
                 await emit({"type": "chat", "role": "ai", "text": "Stappenlimiet bereikt — afgerond."})
+                history_mod.append("assistant", "Stappenlimiet bereikt — afgerond.")
         finally:
             if hint_task is not None:
                 hint_task.cancel()
