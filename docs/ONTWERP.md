@@ -286,11 +286,12 @@ Regel per fase: **één ding dat werkt en je kan laten zien**, daarna pas de vol
 
 ## 11. Update 2026-12-28 — "de app helemaal veranderen": dual-motor + Ultron-visie
 
-Na het eerste prototype (fase 1, werkend) kwam je met een grotere visie, geïnspireerd door **Open Ultron** (codeWithNitish01), gebouwd op Stanford's **OpenJarvis**: een stem-assistent die met zijn eigen cursor door apps en games lopen, offline kan, en 24/7 aanwezig is. Dit hoofdstuk vangt die visie op en zet hem in ons faseringsmodel.
+Na het eerste prototype (fase 1, werkend) kwam je met een grotere visie, geïnspireerd door **Open Ultron** (codeWithNitish01), gebouwd op Stanford's **OpenJarvis**: een stem-assistent die met zijn eigen cursor door apps en games lopen, offline kan, en 24/7 aanwezig is. Dit hoofdstuk vangt die visie op en zet hem in ons faseringsmodel. **De app heet sindsd "Uranium"** (vandaar het geel/groen thema).
 
 ### 11.1 Wat er vandaag al is gebouwd
 - **Dual-motor**: `provider = lokaal | claude` in de sidebar. Lokaal = Ollama (`qwen3.5:4b`, **auto-geïnstalleerd bij eerste start**), offline, privacy-vrij. Claude = cloud (`claude-sonnet-5` standaard), snel + slim, vereist een API-sleutel (optioneel). Beide gebruiken exact dezelfde tools en machtegingen — de motor is verwisselbaar. **Ollama hoeft niet handmatig te installeren**: de app installeert hem stil en downloadt het model zelf.
 - **Zichtbaarheid**: achtergrond is nu zwart met **dunne lijnen in bewegende geel/donkergroen mist** die reageren op de AI-status (rustig → denkend → handelend). De AI-cursor toont **wat hij doet** (`denkt` / `beweegt` / `typt` / `praat` / `BEVROREN`) — zowel in de web-UI als op de echte cursor via de overlay.
+- **Orb (morphend bolletje)**: geïnspireerd op Ultron's *neural orb*: een bol van lichtende deeltjes in de sidebar die **morpht** door state-blending — rustig kneut (idle), vouwt samen (thinking), draait als gyroscoop tijdens werk (tool/acting), spreekt (speak), en flikkert op fout (error). 16 parameters easen geleidelijk naar de target-state. Het is een apart, later **te vervangen** stuk (enkel het orb-blok + `#orbwrap` in de HTML).
 
 ### 11.2 De grote visie (vrij naar Ultron, in onze faseren)
 | # | Wens | Hoe | Fase |

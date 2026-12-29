@@ -284,6 +284,6 @@ async def api_kill(body: dict):
 def run(port: int = 8765) -> None:
     import uvicorn
 
-    print(f"\n  🖱️  AI-muis prototype — http://127.0.0.1:{port}")
+    print(f"\n  ⚛️  Uranium — http://127.0.0.1:{port}")
     print(f"  model: {settings['model']}  mock: {MOCK}\n")
     uvicorn.run(app, host="0.0.0.0", port=port, log_level="warning")

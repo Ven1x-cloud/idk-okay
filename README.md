@@ -1,6 +1,6 @@
-# 🖱️ AI-muis — Tier-3 AI-agent voor je laptop (prototype)
+# ⚛️ Uranium — Tier-3 AI-agent voor je laptop (prototype)
 
-Een AI die écht je laptop kan besturen: muis, toetsenbord, en **jij ziet het gebeuren** als een gekleurde cursor met naamlabel. Jij houdt de sleutels: elke bevoegdheid vraagt om toestemming (met timer), en de AI kan nooit bij z'n eigen machtegingen.
+Een AI die écht je laptop kan besturen: muis, toetsenbord, en **jij ziet het gebeuren** als een gekleurde cursor met naamlabel. Jij houdt de sleutels: elke bevoegdheid vraagt om toestemming (met timer), en de AI kan nooit bij z'n eigen machtegingen. Inspiratie: **Open Ultron** — een open-source AI-agent die met een morphende orb en een eigen cursor je PC besturing.
 
 📖 Volledig ontwerp: [`docs/ONTWERP.md`](docs/ONTWERP.md)
 
@@ -30,6 +30,7 @@ Dan tekent de AI een vierkantje met z'n cursor zonder dat Ollama nodig is — ha
 | **Chat** | Jij geeft opdrachten, AI antwoordt + actie-feed |
 | **AI-cursor** | Gekleurde cursor + naamlabel (instelbaar) die z'n eigen "muis" heeft, met live-status (*denkt · beweegt · typt · praat · BEVROREN*) |
 | **Mist-achtergrond** | Zwarte achtergrond met dunne lijnen in langzaam bewegende geel/donkergroen gloed; de lijnen reageren op wat de AI doet |
+| **Orb (morphend bolletje)** | Een morphende orb in de sidebar — rustig kneut, vouwt samen bij denken, draait als gyroscoop tijdens werk, spreekt en flikkert op fout. Later te vervangen |
 | **Dual-motor** | 💻 *Lokaal* (Ollama, offline) of ☁️ *Claude* (cloud, snel + slim) — in de sidebar te wisselen |
 | **Machtegingen** | Switches: uit / vragen / aan. Bij "vragen" krijg je een kaart: *Toestaan 1 min · 5 min · Weiger* |
 | **Paniek** | 🔴-knop in de app bevriest alles direct (+ hotkey) |
