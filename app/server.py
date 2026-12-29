@@ -11,7 +11,7 @@ from pathlib import Path
 
 import psutil
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from . import input_control, overlay
 from . import ollama_auto
@@ -108,7 +108,13 @@ async def _startup() -> None:
 
 @app.get("/")
 async def index():
-    return FileResponse(STATIC / "index.html")
+    # nooit cachen: de preview altijd de nieuwste versie tonen
+    return Response(
+        content=(STATIC / "index.html").read_bytes(),
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate",
+                 "Pragma": "no-cache", "Expires": "0"},
+    )
 
 
 @app.websocket("/ws")
