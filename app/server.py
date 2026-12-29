@@ -117,6 +117,17 @@ async def index():
     )
 
 
+@app.get("/foggy-bg")
+async def foggy_bg():
+    """Experiment: foggy rainbow-flow achtergrond (zelfstandig bruikbaar)."""
+    return Response(
+        content=(STATIC / "foggy-bg.html").read_bytes(),
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate",
+                 "Pragma": "no-cache", "Expires": "0"},
+    )
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()

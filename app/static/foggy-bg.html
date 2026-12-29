@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foggy Rainbow Flow — experiment</title>
+<style>
+  :root { --glow: rgba(255,210,74,.5); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:#050607; overflow:hidden; }
+  #bg { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .panel { position:fixed; left:18px; bottom:18px; z-index:5;
+           background:rgba(11,13,10,.72); backdrop-filter:blur(8px);
+           border:1px solid rgba(255,210,74,.25); border-radius:12px;
+           padding:12px 15px; color:#eef3e4; font:13px/1.5 "Segoe UI",system-ui,sans-serif;
+           max-width:300px; }
+  .panel h3 { font-size:12px; text-transform:uppercase; letter-spacing:.1em;
+              color:#9aa78c; margin-bottom:6px; }
+  .panel label { display:flex; align-items:center; gap:8px; margin-top:6px; font-size:12px; color:#9aa78c; }
+  .panel input[type=range] { flex:1; accent-color:#ffd24a; }
+  .panel .tip { margin-top:8px; font-size:11px; color:#9aa78c; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="panel">
+  <h3>Foggy Rainbow Flow</h3>
+  <label>Mist <input type="range" id="fog" min="0" max="1" step=".01" value=".6"></label>
+  <label>Kleurverloop <input type="range" id="flow" min="0" max="2" step=".01" value=".8"></label>
+  <label>Gloed <input type="range" id="glow" min="0" max="1" step=".01" value=".6"></label>
+  <div class="tip">Idles rustig, verdicht en gloeit op via de sliders.</div>
+</div>
+
+<script>
+/* Vloeiende, mistachtige lijnen met een zacht doorlopend kleurverloop.
+   Geïnspireerd op "asmr rainbow flow background foggy". */
+const cv = document.getElementById("bg");
+const ctx = cv.getContext("2d");
+let w, h, DPR;
+let t = 0;
+
+// instellingen
+let FOG = .6, FLOW = .8, GLOW = .6;
+document.getElementById("fog").oninput = e => FOG = +e.target.value;
+document.getElementById("flow").oninput = e => FLOW = +e.target.value;
+document.getElementById("glow").oninput = e => GLOW = +e.target.value;
+
+function size() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  w = cv.clientWidth; h = cv.clientHeight;
+  cv.width = w * DPR; cv.height = h * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener("resize", size); size();
+
+// kleurovergang: geel -> groen -> blauw -> roze, zacht doorlopend
+function hueAt(f) { return (f * 360) % 360; }
+function rgb(h1, sat, lig, a) {
+  h1 = ((h1 % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * lig - 1)) * sat;
+  const x = c * (1 - Math.abs((h1 / 60) % 2 - 1));
+  const m = lig - c / 2;
+  let r, g, b;
+  if (h1 < 60) { r=c; g=x; b=0; }
+  else if (h1 < 120) { r=x; g=c; b=0; }
+  else if (h1 < 180) { r=0; g=c; b=x; }
+  else if (h1 < 240) { r=0; g=x; b=c; }
+  else if (h1 < 300) { r=x; g=0; b=c; }
+  else { r=c; g=0; b=x; }
+  return `rgba(${(r+m)*255|0},${(g+m)*255|0},${(b+m)*255|0},${a})`;
+}
+
+const N = 9;   // aantal lijnen
+const lines = [];
+for (let i = 0; i < N; i++) lines.push({ seed: i * 1.7, amp: 0.6 + (i % 4) * 0.25 });
+
+function draw() {
+  requestAnimationFrame(draw);
+  if (document.hidden) return;
+  ctx.clearRect(0, 0, w, h);
+
+  // achtergrond-gloei: zacht verstralend kleurverloop (fog)
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, rgb(hueAt(t * .02), 0.5, 0.10, .5));
+  g.addColorStop(0.5, rgb(hueAt(t * .02 + .25), 0.45, 0.09, .4));
+  g.addColorStop(1, rgb(hueAt(t * .02 + .5), 0.5, 0.10, .5));
+  ctx.fillStyle = g;
+  ctx.globalAlpha = .35 + FOG * .4;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+
+  // vloeiende mist-lijnen
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = "round";
+  for (let i = 0; i < N; i++) {
+    const L = lines[i];
+    const baseY = h * (0.08 + 0.84 * i / (N - 1));
+    const amp = (18 + i * 10) * L.amp;
+    const hue = hueAt(t * .04 * FLOW + L.seed * 30);
+    ctx.beginPath();
+    for (let x = -20; x <= w + 20; x += 6) {
+      const k = x / w;
+      const y = baseY
+        + Math.sin(k * 6.2 + t * (0.4 + i * .18)) * amp
+        + Math.sin(k * 2.4 - t * .5 + L.seed) * amp * .6
+        + Math.sin(k * 13 + t * (.2 + i * .1)) * amp * .18;
+      x === -20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    // zacht verloop over de lijn
+    const lg = ctx.createLinearGradient(0, 0, w, 0);
+    lg.addColorStop(0, rgb(hue, .8, .55, .05));
+    lg.addColorStop(.5, rgb(hue + 25, .85, .6, .35));
+    lg.addColorStop(1, rgb(hue + 50, .8, .55, .05));
+    ctx.strokeStyle = lg;
+
+    // gloed
+    const glow = GLOW;
+    ctx.shadowColor = rgb(hue, .9, .6, .9 * glow);
+    ctx.shadowBlur = 14 * glow + 4;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // fijne vliegende deeltjes (mist-druppels) voor extra fog
+  if (FOG > .2) {
+    ctx.globalCompositeOperation = "lighter";
+    const parts = 60;
+    for (let i = 0; i < parts; i++) {
+      const px = (Math.sin(t * .2 + i * 12.9898) * .5 + .5) * w;
+      const py = (Math.cos(t * .15 + i * 78.233) * .5 + .5) * h;
+      const r = 1 + Math.abs(Math.sin(t + i)) * 2.5;
+      ctx.fillStyle = rgb(hueAt(t * .04 + i * 3), .7, .6, .04 * FOG);
+      ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // stilte-idle: traag tempo, rustig van kleur
+  t += 0.006 + 0.004 * FLOW;
+}
+draw();
+</script>
+</body>
+</html>
