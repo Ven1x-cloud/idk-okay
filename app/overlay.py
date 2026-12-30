@@ -1,14 +1,17 @@
 """AI-cursor-overlay: een eigen venster met gekleurde cursor + naamlabel.
 
-- Windows: doorzichtig, klik-doorloos, always-on-top venster over het hele scherm.
-- elders (of bij fouten): geen venster — de web-UI tekent een virtuele cursor.
+- Windows: doorzichtig, klik-doorloos, always-on-top venster over het hele
+  scherm (de échte overlay-cursor in alle apps).
+- elders (Linux/macOS/headless): geen native venster — de web-UI tekent een
+  virtuele cursor. De overlay-logica blijft wel beschikbaar voor toekomstige
+  Linux-overlays (Wayland/compositor).
 """
-import sys
 import threading
 import time
 
 from . import input_control
 from .config import settings
+from .platform_compat import NATIVE_OVERLAY, has_display
 
 _state = {"x": 400, "y": 300, "status": ""}
 _thread = None
@@ -38,7 +41,7 @@ def _loop() -> None:
         # Grootte = WERKgebied (scherm minus taakbalk), zodat de taakbalk
         # niet wordt weggedrukt door het always-on-top vol-scherm-venster.
         sw, sh, ox, oy = root.winfo_screenwidth(), root.winfo_screenheight(), 0, 0
-        if sys.platform == "win32":
+        if NATIVE_OVERLAY:
             try:
                 import ctypes
                 from ctypes import wintypes
@@ -55,7 +58,7 @@ def _loop() -> None:
         root.overrideredirect(True)
         root.attributes("-topmost", True)
         MAGENTA = "#ff00ff"
-        if sys.platform == "win32":
+        if NATIVE_OVERLAY:
             try:
                 root.attributes("-transparentcolor", MAGENTA)
             except Exception:
@@ -67,7 +70,7 @@ def _loop() -> None:
         canvas.pack()
 
         # klik-doorloos maken (WS_EX_TRANSPARENT | WS_EX_LAYERED)
-        if sys.platform == "win32":
+        if NATIVE_OVERLAY:
             try:
                 import ctypes
 
@@ -114,8 +117,10 @@ def _loop() -> None:
 def start() -> None:
     """Start de overlay in een eigen thread (nooit blokkerend)."""
     global _thread
-    if sys.platform != "win32" and not __import__("os").environ.get("DISPLAY"):
-        return  # headless sandbox: web-UI tekent de cursor
+    # Native (transparante, click-through) overlay is Windows-only; op
+    # Linux/headless tekent de web-UI de cursor.
+    if not (NATIVE_OVERLAY or has_display()):
+        return
     # Start op de échte muispositie (niet op een vaste startpositie)
     try:
         x, y = input_control.position()

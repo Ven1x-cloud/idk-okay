@@ -5,3 +5,9 @@ settings.json
 logs/
 actions.jsonl
 data/
+
+# PyInstaller build-uitvoer
+dist/
+build/
+*.spec
+Uranium.spec

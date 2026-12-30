@@ -2,5 +2,7 @@ fastapi>=0.110
 uvicorn[standard]>=0.29
 requests>=2.31
 psutil>=5.9
-pynput>=1.7.6; sys_platform == "win32"
+# Muis/toetsenbord-injectie: pynput werkt op Windows (win32) en Linux (X11).
+pynput>=1.7.6
+# Globale panic-hotkey is Windows-only; op Linux valt het veilig terug.
 keyboard>=0.13.5; sys_platform == "win32"

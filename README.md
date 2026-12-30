@@ -4,6 +4,33 @@ Een AI die écht je laptop kan besturen: muis, toetsenbord, en **jij ziet het ge
 
 📖 Volledig ontwerp: [`docs/ONTWERP.md`](docs/ONTWERP.md)
 
+## Cross-platform: Windows én Linux
+
+De app is **één code-base** en draait op **Windows én Linux** (macOS volgt). Op Linux
+heeft de AI échte muis/toetsenbord-injectie (pynput-X11); de transparante
+**overlay-cursor** is Windows-only, daar tekent de web-UI een virtuele cursor.
+
+**Linux (Linux Mint / Ubuntu USB) — twee manieren:**
+
+1. **Direct starten** (geen build nodig):
+   ```bash
+   chmod +x run.sh && ./run.sh
+   ```
+   Maakt een venv, installeert de afhankelijkheden en start de app op `http://127.0.0.1:8765`.
+2. **Staand executable** (één file, geen Python-installatie):
+   ```bash
+   python build.py --linux
+   # → dist/Uranium  (draai dat dan zo: ./dist/Uranium)
+   ```
+
+**Windows — staand executable:**
+```bat
+python build.py
+# → dist\Uranium.exe
+```
+> Let op: PyInstaller bouwt **platform-specifiek** — bouw de Linux-binary op Linux,
+> de `.exe` op Windows. Beide komen uit dezezelfde code-base.
+
 ## Snelstart (Windows)
 
 1. **Python 3.11+** installeren: https://python.org (⚠️ vink "Add to PATH" aan)
@@ -73,5 +100,7 @@ Beide motoren gebruiken dezelfde tools, switches en audit-log. Zonder wifi val j
 
 ## Systeemeisen
 
-- Windows 10/11 (ontwikkeld voor), werkt ook in beperkte modus op Linux/macOS (stub-invoer)
+- **Windows 10/11** (hoofddoel) **of Linux** (Mint/Ubuntu, met desktop + X11)
 - 8 GB RAM minimaal · ~3 GB vrij voor het model · GPU optionel (CPU gaat ook)
+- Linux: échte muis/toetsenbord via X11; de transparante overlay-cursor is
+  Windows-only (op Linux tekent de web-UI de cursor)

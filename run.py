@@ -15,6 +15,15 @@ PORT = int(os.environ.get("PORT", "8765"))
 
 def _open_window(url: str) -> None:
     """Zo app-achtig mogelijk venster openen, zonder extra dependencies."""
+    if sys.platform.startswith("linux"):
+        # Linux: proberen met xdg-open (open standaardbrowser)
+        for cmd in (["xdg-open", url],):
+            try:
+                subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+                return
+            except Exception:
+                continue
     if sys.platform == "win32":
         candidates = [
             os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),

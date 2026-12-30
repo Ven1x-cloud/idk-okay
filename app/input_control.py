@@ -1,14 +1,17 @@
 """Muis/toetsenbord-injectie.
 
-Echte invoer op Windows via pynput; op andere systemen (of bij fouten) een
-stub die de virtuele AI-cursor bijhoudt — zo werkt de demo ook zonder Windows.
-De "jij hebt voorrang"-regel (risico R3): als de fysieke muis meer dan 60px
-beweegt terwijl de AI stuurt, stopt de agent.
+Echte invoer op Windows (pynput-win32) en Linux (pynput-X11); op andere
+systemen (of bij fouten) een stub die de virtuele AI-cursor bijhoudt — zo
+werkt de demo ook zonder injectie. De "jij hebt voorrang"-regel (risico R3):
+als de fysieke muis meer dan 60px beweegt terwijl de AI stuurt, stopt de
+agent.
 """
 import sys
 import threading
 
-STUB = sys.platform != "win32"
+from .platform_compat import REAL_INPUT
+
+STUB = not REAL_INPUT
 _lock = threading.Lock()
 _mouse = None
 _kb = None
@@ -39,25 +42,42 @@ def _controllers():
         return None, None
 
 
-def screen_size() -> tuple:
-    """(w, h, origin_x, origin_y) — virtueel scherm."""
+def screen_size():
+    """(w, h, origin_x, origin_y) — werkelijk scherm."""
     if STUB:
         return 1920, 1080, 0, 0
     try:
-        import ctypes
+        if sys.platform == "win32":
+            import ctypes
 
-        u = ctypes.windll.user32
-        ox, oy = u.GetSystemMetrics(76), u.GetSystemMetrics(77)
-        w, h = u.GetSystemMetrics(78), u.GetSystemMetrics(79)
+            u = ctypes.windll.user32
+            ox, oy = u.GetSystemMetrics(76), u.GetSystemMetrics(77)
+            w, h = u.GetSystemMetrics(78), u.GetSystemMetrics(79)
+            if w <= 0 or h <= 0:
+                w, h = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
+                ox = oy = 0
+            return int(w), int(h), int(ox), int(oy)
+        # Linux: X11-rootvenster-geometrie
+        from pynput import mouse  # noqa: F401
+        import subprocess
+
+        out = subprocess.run(
+            ["xdpyinfo"], capture_output=True, text=True, timeout=5
+        )
+        w = h = 0
+        for line in out.stdout.splitlines():
+            if line.startswith("dimensions:"):
+                parts = line.split()
+                if len(parts) >= 2 and "x" in parts[1]:
+                    w, h = (int(x) for x in parts[1].split("x")[:2])
         if w <= 0 or h <= 0:
-            w, h = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
-            ox = oy = 0
-        return int(w), int(h), int(ox), int(oy)
+            w, h = 1920, 1080
+        return int(w), int(h), 0, 0
     except Exception:
         return 1920, 1080, 0, 0
 
 
-def position() -> tuple:
+def position():
     global _virtual
     if STUB:
         with _lock:
@@ -74,7 +94,7 @@ def position() -> tuple:
             return _virtual
 
 
-def user_moved() -> bool:
+def user_moved():
     """True als de fysieke muis duidelijk afwijkt van wat de AI zette (R3)."""
     global _last_injected
     if STUB or _last_injected is None:

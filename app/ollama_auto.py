@@ -2,7 +2,9 @@
 
 De gebruiker hoeft niets te installeren: bij eerste start installeert de app
 Ollama zelf (stil, zonder admin, geen venster) en downloadt het lokale model.
-De gebruiker ziet enkel een status: "installeren…", "model downloaden…", "klaar".
+De gebruiker ziet enkel een status: "installeren…", "model downloaden…",
+"klaar". Werkt op Windows en Linux; op Linux via het officiële
+installscript (curl).
 """
 import os
 import shutil
@@ -13,17 +15,19 @@ import time
 
 import requests
 
-INSTALLER_URL = "https://ollama.com/download/OllamaSetup.exe"
-INSTALL_TIMEOUT = 900   # 15 min (installer ~2 GB)
+from .platform_compat import OS
+
+INSTALL_TIMEOUT = 900   # 15 min
 PULL_TIMEOUT = 3600     # 60 min (model ~3,3 GB)
 DEFAULT_URL = "http://127.0.0.1:11434"
+INSTALL_SCRIPT = "https://ollama.com/install.sh"
 
 _state = {"busy": False, "msg": "idle", "installed": False, "running": False,
           "model": None}
 
 
 def _is_win() -> bool:
-    return os.name == "nt"
+    return OS == "win"
 
 
 def check_running(url: str = DEFAULT_URL, timeout: float = 3) -> bool:
@@ -39,14 +43,13 @@ def check_running(url: str = DEFAULT_URL, timeout: float = 3) -> bool:
 def installed() -> bool:
     if _is_win():
         return shutil.which("ollama") is not None
-    return check_running()
+    return shutil.which("ollama") is not None or check_running()
 
 
 def _ollama_exe() -> str:
     exe = shutil.which("ollama")
     if exe:
         return exe
-    # Per-user installeraad: %LOCALAPPDATA%\Programs\Ollama\ollama.exe
     guess = os.path.expandvars(
         r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
     return guess if os.path.exists(guess) else "ollama"
@@ -58,7 +61,8 @@ def _download_installer() -> str:
         return exe
     s = requests.Session()
     s.trust_env = False
-    with s.get(INSTALLER_URL, timeout=180, stream=True) as r:
+    with s.get("https://ollama.com/download/OllamaSetup.exe",
+               timeout=180, stream=True) as r:
         r.raise_for_status()
         with open(exe, "wb") as f:
             for chunk in r.iter_content(1 << 20):
@@ -66,25 +70,39 @@ def _download_installer() -> str:
     return exe
 
 
-def install_ollama(on_msg) -> bool:
-    """Stiltevolle installatie (Inno Setup-flags). Geen admin, geen venster."""
-    if not _is_win():
-        on_msg("Auto-install works alleen op Windows (je gebruikt nu een andere OS).")
-        return False
-    on_msg("Ollama installeren… (eénmalig, ~2 GB, zonder entree)")
-    exe = _download_installer()
-    subprocess.run(
-        [exe, "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES"],
+def _install_linux(on_msg) -> bool:
+    """Ollama installeren via het officiële installscript (curl | sh)."""
+    on_msg("Ollama installeren op Linux… (eénmalig, ~1 GB)")
+    proc = subprocess.run(
+        ["bash", "-c",
+         f"curl -fsSL {INSTALL_SCRIPT} | bash"],
         check=False, timeout=INSTALL_TIMEOUT,
-        creationflags=subprocess.CREATE_NO_WINDOW if _is_win() else 0,
     )
-    # PATH van nieuwe shells is niet direct actief — gebruik het volledige pad
+    if proc.returncode != 0:
+        on_msg("Ollama-install op Linux mislukt (controleer internet/curl).")
+        return False
+    return check_running() or shutil.which("ollama") is not None
+
+
+def install_ollama(on_msg) -> bool:
+    """Stiltevolle installatie. Geen admin, geen venster."""
+    if _is_win():
+        on_msg("Ollama installeren… (eénmalig, ~2 GB, zonder entree)")
+        exe = _download_installer()
+        subprocess.run(
+            [exe, "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES"],
+            check=False, timeout=INSTALL_TIMEOUT,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    else:
+        if not _install_linux(on_msg):
+            return False
     on_msg("Ollama geïnstalleerd. Starten…")
     subprocess.Popen(
         [_ollama_exe(), "serve"],
-        creationflags=subprocess.CREATE_NO_WINDOW if _is_win() else 0,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
-    # Wacht op de server
     for _ in range(60):
         if check_running():
             return True
@@ -98,7 +116,8 @@ def pull_model(model: str, on_msg) -> bool:
     proc = subprocess.run(
         [exe, "pull", model],
         check=False, timeout=PULL_TIMEOUT,
-        creationflags=subprocess.CREATE_NO_WINDOW if _is_win() else 0,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     if proc.returncode != 0:
         on_msg(f"Model-download faalde voor {model}.")
@@ -118,16 +137,13 @@ def ensure(model: str, on_msg) -> bool:
                 if not install_ollama(on_msg):
                     _state["msg"] = "install-mislukt"
                     return False
-            elif not _is_win():
-                _state["msg"] = "installeren"
+            _state["msg"] = "installeren"
         _state["installed"] = True
         if not check_running():
-            if not _is_win():
-                _state["msg"] = "niet ondersteund"
-                return False
             subprocess.Popen(
                 [_ollama_exe(), "serve"],
-                creationflags=subprocess.CREATE_NO_WINDOW if _is_win() else 0,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
             for _ in range(60):
                 if check_running():
