@@ -17,10 +17,10 @@ heeft de AI échte muis/toetsenbord-injectie (pynput-X11); de transparante
    chmod +x run.sh && ./run.sh
    ```
    Maakt een venv, installeert de afhankelijkheden en start de app op `http://127.0.0.1:8765`.
-2. **Staand executable** (één file, geen Python-installatie):
+2. **Staand applicatie-bestand** (één file, geen Python-installatie):
    ```bash
-   python build.py --linux
-   # → dist/Uranium  (draai dat dan zo: ./dist/Uranium)
+   chmod +x build_linux.sh && ./build_linux.sh
+   # → dist/Uranium  (draai dat dan zo: ./dist/Uranium, of dubbelklik)
    ```
 
 **Windows — staand executable:**
@@ -63,6 +63,29 @@ Dan tekent de AI een vierkantje met z'n cursor zonder dat Ollama nodig is — ha
 | **Paniek** | 🔴-knop in de app bevriest alles direct (+ hotkey) |
 | **Systeem** | RAM-stand + grootste verbruikers beëindigen |
 | **Audit-log** | Elke actie wordt vastgelegd (append-only) |
+| **Laadscherm** | 6-hoekig hexagon met een **vloeistof** die beweegt: tool *N* → hoek *N*, antwoord → midden, fout → midden + trillen + rood. Randen: geel/groen-combinatie. Bij het laden draait de vloeistof 1→2→3→4→5→6, met laadbalk + statustekst |
+
+## Laadscherm: het hexagon + vloeistof
+
+In plaats van een saaie cmd opent de app een **Uranium laadscherm**: een
+**6-hoekig hexagon** met een **vloeistof** die meebeweegt met wat de AI doet.
+
+**De regels van de vloeistof:**
+- De AI gebruikt **tool *N*** → de vloeistof gaat naar **hoek *N***.
+- De AI gaat **antwoorden** → de vloeistof gaat naar het **midden**.
+- **Fout** → de vloeistof gaat naar het midden, **de hexagon trilt** even,
+  en de app gaat **rood**.
+- De **6 randen** van de hexagon kleurden door een **geel/groen-combinatie**
+  (elk hoek een eigen tint, cyclisch).
+
+**Tijdens het laden:** de vloeistof draait in een rondje **1 → 2 → 3 → 4 → 5 → 6**,
+met een **laadbalk** en onder de balk een **statustekst** van wat er geload
+wordt — bijv. de eerste keer: **“Setting up for the first time”**, dan
+“Ollama installeren…”, “Model downloaden…”, en “Klaar”. Zodra de AI klaar is
+gaat het laadscherm dicht en opent de app.
+
+> De transparante overlay-cursor is Windows-only; op Linux tekent de
+> web-UI de cursor. Het hexagon-laadscherm werkt op **beide**.
 
 ## Veiligheid (belangrijk)
 

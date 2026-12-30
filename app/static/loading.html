@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⚛️ Uranium — laden…</title>
+<style>
+  :root { --bg:#0a0a12; --fg:#e8e8f5; --muted:#8a8aa8; --accent:#7c5cff; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; }
+  body {
+    background: radial-gradient(circle at 50% 35%, #15152a 0%, var(--bg) 70%);
+    color: var(--fg);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; gap:26px; overflow:hidden;
+  }
+  /* error-flash: app gaat rood */
+  body.error {
+    background: radial-gradient(circle at 50% 35%, #3a0a0a 0%, #160000 70%);
+    animation: redflash .5s ease;
+  }
+  @keyframes redflash { 0%{filter:none} 30%{filter:brightness(1.6) sepia(1) hue-rotate(-20deg) saturate(4)} 100%{filter:none} }
+
+  .logo { position:relative; width:300px; height:300px; }
+  svg { width:100%; height:100%; display:block; overflow:visible; }
+
+  /* De 6 hoek-randen: elk een geel/groen-combinatie, cyclisch */
+  .edge { stroke-width:5; stroke-linecap:round; fill:none; }
+  .corner-dot { fill:#fff; opacity:.85; font:600 13px "Segoe UI"; }
+
+  /* Vloeistof: een gloeiende cirkel die naar een hoek of midden beweegt */
+  #liquid { transition: transform .45s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 12px #7c5cff); }
+  #liquid circle { fill:#7c5cff; }
+
+  /* Trillen bij error */
+  .hex.shake { animation: shake .4s ease; }
+  @keyframes shake {
+    0%,100%{transform:translate(0,0)}
+    20%{transform:translate(-6px,3px)}
+    40%{transform:translate(6px,-3px)}
+    60%{transform:translate(-4px,-4px)}
+    80%{transform:translate(4px,4px)}
+  }
+
+  .title { font-size:26px; font-weight:700; letter-spacing:1px; }
+  .title b { color:#a78bfa; }
+
+  /* Laadbalk */
+  .bar-wrap { width:300px; height:10px; background:#1d1d33; border-radius:6px; overflow:hidden; border:1px solid #2a2a48; }
+  .bar { height:100%; width:0%; background:linear-gradient(90deg,#f5d54a,#7ed957); border-radius:6px; transition:width .4s ease; }
+  .bar.indeterminate { width:35% !important; animation: slide 1.2s ease-in-out infinite; }
+  .bar.error { background:linear-gradient(90deg,#ff5a5a,#ff2d2d); }
+  .bar.ready { background:linear-gradient(90deg,#7ed957,#3fd17a); }
+  @keyframes slide { 0%{margin-left:-35%} 100%{margin-left:100%} }
+
+  .status { min-height:22px; font-size:15px; color:var(--muted); text-align:center; }
+  .status.err { color:#ff6b6b; font-weight:600; }
+  .hint { font-size:12px; color:#5a5a7a; }
+</style>
+</head>
+<body>
+  <div class="logo">
+    <svg viewBox="0 0 200 200" id="svg">
+      <!-- 6 hoek-randen (geel/groen, elk een eigen tint) -->
+      <g class="hex" id="hex">
+        <line class="edge" id="e1" x1="100" y1="20"  x2="169.3" y2="60"/>
+        <line class="edge" id="e2" x1="169.3" y1="60" x2="169.3" y2="140"/>
+        <line class="edge" id="e3" x1="169.3" y1="140" x2="100" y2="180"/>
+        <line class="edge" id="e4" x1="100" y1="180" x2="30.7" y2="140"/>
+        <line class="edge" id="e5" x1="30.7" y1="140" x2="30.7" y2="60"/>
+        <line class="edge" id="e6" x1="30.7" y1="60"  x2="100" y2="20"/>
+        <!-- hoek-nummers -->
+        <text class="corner-dot" x="100" y="12"  text-anchor="middle">1</text>
+        <text class="corner-dot" x="180" y="64"  text-anchor="middle">2</text>
+        <text class="corner-dot" x="180" y="148" text-anchor="middle">3</text>
+        <text class="corner-dot" x="100" y="198" text-anchor="middle">4</text>
+        <text class="corner-dot" x="20"  y="148" text-anchor="middle">5</text>
+        <text class="corner-dot" x="20"  y="64"  text-anchor="middle">6</text>
+      </g>
+      <!-- vloeistof: beweegt naar hoek (1..6) of midden (0) -->
+      <g id="liquid"><circle r="11"/></g>
+    </svg>
+  </div>
+
+  <div class="title">⚛️ <b>Uranium</b></div>
+
+  <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+  <div class="status" id="status">Opstarten…</div>
+  <div class="hint" id="hint">De AI prepareert zich…</div>
+
+<script>
+  // Hoekposities (centrum 100,100; radius 80; punt naar boven).
+  const C = [
+    {x:100,  y:20},   // 1
+    {x:169.3,y:60},   // 2
+    {x:169.3,y:140},  // 3
+    {x:100,  y:180},  // 4
+    {x:30.7, y:140},  // 5
+    {x:30.7, y:60},   // 6
+  ];
+  const MID = {x:100, y:100};
+  const liquid = document.getElementById('liquid');
+  const hex = document.getElementById('hex');
+  const bar = document.getElementById('bar');
+  const statusEl = document.getElementById('status');
+  const hintEl = document.getElementById('hint');
+  const body = document.body;
+
+  function moveLiquid(corner) {
+    const p = corner >= 1 && corner <= 6 ? C[corner-1] : MID;
+    liquid.style.transform = `translate(${p.x}px, ${p.y}px)`;
+  }
+
+  // Kleur de 6 randen: geel↔groen, elk hoek een eigen fase (cyclisch).
+  function paintEdges(phase) {
+    for (let i = 1; i <= 6; i++) {
+      const el = document.getElementById('e'+i);
+      const hue = 55 + ((i * 40) + phase * 30) % 90; // 55 (geel) .. 145 (groen)
+      el.style.stroke = `hsl(${hue}, 95%, 55%)`;
+    }
+  }
+  let edgePhase = 0;
+  setInterval(() => { edgePhase++; paintEdges(edgePhase); }, 900);
+  paintEdges(0);
+
+  // Laadbalk: indeterminate (shimmer) als progress 0, anders fill.
+  function paintBar(st) {
+    bar.classList.remove('indeterminate','error','ready');
+    if (st.error) { bar.classList.add('error'); bar.style.width = '100%'; return; }
+    if (st.phase === 'ready') { bar.classList.add('ready'); bar.style.width='100%'; return; }
+    if (!st.progress) { bar.classList.add('indeterminate'); return; }
+    bar.style.width = st.progress + '%';
+  }
+
+  function render(st) {
+    // vloeistof-logica
+    if (st.error) {
+      moveLiquid(0);
+      body.classList.add('error');
+      hex.classList.remove('shake'); void hex.offsetWidth; hex.classList.add('shake');
+      statusEl.textContent = '⚠️ ' + (st.error_msg || 'Fout opgetreden');
+      statusEl.classList.add('err');
+      hintEl.textContent = 'De AI stopt — probeer opnieuw.';
+    } else if (st.tool >= 1 && st.tool <= 6) {
+      moveLiquid(st.tool);           // tool N → hoek N
+      body.classList.remove('error');
+      statusEl.textContent = st.message || 'De AI werkt…';
+      statusEl.classList.remove('err');
+      hintEl.textContent = 'Tool ' + st.tool + ' → hoek ' + st.tool;
+    } else if (st.phase === 'ready') {
+      moveLiquid(0);
+      body.classList.remove('error');
+      statusEl.textContent = st.message || 'Klaar';
+      hintEl.textContent = 'Start de app…';
+    } else if (st.tool === 0 && st.phase !== 'ready') {
+      moveLiquid(0);                 // midden (laden/antwoord)
+      body.classList.remove('error');
+      statusEl.textContent = st.message || 'Laden…';
+      hintEl.textContent = 'De AI prepareert zich…';
+    }
+    paintBar(st);
+  }
+
+  // Laadbalk vullen tijdens laden (als de server progress stuurt).
+  async function poll() {
+    try {
+      const r = await fetch('/api/loading');
+      const st = await r.json();
+      render(st);
+      if (st.phase === 'ready' && !st.error) {
+        // Laadscherm dicht, main app openen.
+        hintEl.textContent = 'Klaar — doorgaan…';
+        setTimeout(() => location.replace('/'), 700);
+      }
+    } catch (e) { /* server nog niet bereikbaar, blijft op dit scherm */ }
+  }
+  poll();
+  setInterval(poll, 600);
+
+  // Terugval: als /api/loading niet bereikbaar is, draait de vloeistof
+  // zelf door de hoeken (1→6) om leven in het scherm te houden.
+  let spin = 0;
+  setInterval(() => { if (document.body.getAttribute('data-spin')) return; }, 500);
+</script>
+</body>
+</html>

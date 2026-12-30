@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 
 from . import history as history_mod
 from . import input_control, overlay
+from . import loading as loading_mod
 from . import ollama_auto
 from .agent import agent
 from .config import MOCK, settings, update_settings
@@ -47,14 +48,31 @@ def _overlay_status(ev: dict):
 
 
 async def _ensure_ollama(on_msg, model: str) -> None:
-    """Zelf-installatie in een aparte thread, met UI-events."""
+    """Zelf-installatie in een aparte thread, met UI-events + laadscherm."""
     import threading
 
     def _run():
-        await_ok = ollama_auto.ensure(model, on_msg)
+        try:
+            await_ok = ollama_auto.ensure(model, on_msg)
+            loading_mod.set_ready() if await_ok else None
+        except Exception as e:
+            loading_mod.set_error(f"Installatie mislukt: {e}")
 
     t = threading.Thread(target=_run, daemon=True)
     t.start()
+
+
+def _map_install_msg(text: str) -> None:
+    """Vertaal een Ollama-installatie-tekst naar een laadscherm-fase."""
+    t = (text or "").lower()
+    if "downloaden" in t or "model" in t:
+        loading_mod.set_phase("model", "Model downloaden…")
+    elif "installeren" in t or "installatie" in t or "ollama" in t:
+        loading_mod.set_phase("ollama", "Ollama installeren…")
+    elif "faalde" in t or "mislukt" in t or "niet ondersteund" in t:
+        loading_mod.set_error(text)
+    elif "klaar" in t:
+        loading_mod.set_phase("ready", "Klaar")
 
 
 async def emit(event: dict) -> None:
@@ -76,12 +94,14 @@ app = FastAPI()
 @app.on_event("startup")
 async def _startup() -> None:
     _loop["loop"] = asyncio.get_running_loop()
+    loading_mod.set_phase("boot")
     overlay.start()
     # Automatisch Ollama + model installeren (gebruiker hoeft niets te doen)
     if not MOCK and not ollama_auto.check_running():
         loop = _loop["loop"]
 
         def _msg(text):
+            _map_install_msg(text)
             loop.call_soon_threadsafe(
                 lambda t=text: asyncio.ensure_future(
                     emit({"type": "install", "msg": t,
@@ -89,6 +109,9 @@ async def _startup() -> None:
         loop.call_soon_threadsafe(
             lambda: asyncio.ensure_future(
                 _ensure_ollama(_msg, settings["model"])))
+    else:
+        # Al draait of mock: meteen klaar voor de laadscherm-flow.
+        loading_mod.set_ready()
     # Globale panic-hotkey (Windows): Ctrl+Alt+Shift+Q — buiten de AI om
     try:
         import keyboard
@@ -127,6 +150,23 @@ async def foggy_bg():
         headers={"Cache-Control": "no-cache, no-store, must-revalidate",
                  "Pragma": "no-cache", "Expires": "0"},
     )
+
+
+@app.get("/loading")
+async def loading_screen():
+    """Het Uranium laadscherm: 6-hoek + vloeistof + laadbalk + status."""
+    return Response(
+        content=(STATIC / "loading.html").read_bytes(),
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate",
+                 "Pragma": "no-cache", "Expires": "0"},
+    )
+
+
+@app.get("/api/loading")
+async def api_loading():
+    """Huidige laadscherm-status voor de vloeistof-logica."""
+    return loading_mod.get()
 
 
 @app.websocket("/ws")

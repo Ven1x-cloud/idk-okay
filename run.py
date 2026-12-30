@@ -51,7 +51,9 @@ def _open_window(url: str) -> None:
 
 def main() -> None:
     if "--no-browser" not in sys.argv:
-        threading.Timer(1.8, lambda: _open_window(f"http://127.0.0.1:{PORT}")).start()
+        # Eerst het laadscherm (hexagon + vloeistof); dat redirect zelf naar
+        # de main app zodra de AI klaar is.
+        threading.Timer(1.8, lambda: _open_window(f"http://127.0.0.1:{PORT}/loading")).start()
     from app.server import run
 
     run(PORT)

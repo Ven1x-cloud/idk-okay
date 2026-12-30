@@ -10,7 +10,7 @@ import threading
 import time
 
 from . import history as history_mod
-from . import input_control, overlay
+from . import input_control, loading, overlay
 from .config import MOCK, settings
 from .permissions import emit, perm
 
@@ -207,6 +207,7 @@ class Agent:
             elif "Connection" in msg or "refused" in msg:
                 msg = ("Ollama niet bereikbaar — start of herstart de Ollama-app "
                        "(of draai 'ollama serve' in PowerShell).")
+            loading.set_error(f"LLM-fout: {msg}")
             await emit({"type": "error", "text": f"LLM-fout: {msg}"})
             return {"content": ""}  # fout al getoond, geen dubbele melding
 
@@ -219,6 +220,7 @@ class Agent:
         await emit({"type": "cursor", "x": x, "y": y, "w": w, "h": h, "ox": ox, "oy": oy})
 
     async def _exec_tool(self, name: str, args: dict) -> str:
+        loading.set_tool(name)  # vloeistof → hoek van deze tool
         if perm.panic:
             return "PANIEK actief — alles bevroren."
         if name in ("mouse_move", "mouse_click"):
@@ -309,6 +311,7 @@ class Agent:
                     if content:
                         await emit({"type": "chat", "role": "ai", "text": content})
                         history_mod.append("assistant", content)
+                    loading.set_answering()  # vloeistof → midden (antwoord)
                     break
                 msgs.append({"role": "assistant", "content": content, "tool_calls": tool_calls})
                 for tc in tool_calls:
