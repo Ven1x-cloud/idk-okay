@@ -5,32 +5,42 @@
 #      chmod +x release/linux/build.sh && ./release/linux/build.sh
 #  Resultaat: "Uranium" in deze map (plus dist/Uranium).
 #
-#  Pad-onafhankelijk: alles loopt via absolute paden, dus het maakt niet
-#  uit vanwaar je het start. De repo-root wordt geverifieerd.
+#  Robuust: zoekt OMHOOG in de mapstructuur tot build.py gevonden is.
+#  Dus het maakt niet uit waar je de repo hebt uitgepakt.
 # =====================================================================
 set -e
 
-# --- Voer de repo-root uit het pad van dit script (release/linux) ---
+# --- Zoek omhoog naar de repo-root (waar build.py zit) ---
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
-ROOT="$SELF_DIR/../.."
+CUR="$SELF_DIR"
+COUNT=0
+ROOT=""
+
+while [ "$COUNT" -lt 20 ]; do
+    if [ -f "$CUR/build.py" ]; then
+        ROOT="$CUR"
+        break
+    fi
+    CUR="$CUR/.."
+    COUNT=$((COUNT + 1))
+done
 
 echo
 echo "  ÔÜø´©Å  Uranium ÔÇö Linux build"
 echo "  -------------------------"
-echo "  Repo-root: $ROOT"
-echo
 
-# --- Verifieer de repo-root (build.py moet daar zijn) ---
-if [ ! -f "$ROOT/build.py" ]; then
-    echo "  [fout] Kan de repo-root niet vinden. Expected build.py op: $ROOT"
-    echo "         Zorg dat dit script in release/linux zit, binnen de repo."
-    echo "         (Zoek in de repo naar het bestand build.py om de juiste map te vinden.)"
+if [ -z "$ROOT" ]; then
+    echo "  [fout] build.py niet gevonden vanaf: $SELF_DIR"
+    echo "         Het script zoekt 20 niveaus omhoog — controleer waar je de"
+    echo "         repo hebt uitgepakt. build.py moet in de repo-root zitten."
     exit 1
 fi
 
-PY=python3
+echo "  Repo-root: $ROOT"
+echo
 
 # --- 1. Python controle ---
+PY=python3
 if ! command -v "$PY" >/dev/null 2>&1; then
     echo "  [fout] Python3 niet gevonden. Installeer Python 3.11+."
     exit 1

@@ -5,31 +5,40 @@ REM  Bouwt een staand Uranium.exe. Draai dit als eerste:
 REM      release\windows\build.bat
 REM  Resultaat: Uranium.exe in deze map (plus dist\Uranium.exe).
 REM
-REM  Pad-onafhankelijk: alles loopt via absolute paden, dus het maakt niet
-REM  uit vanwaar je het start. De repo-root wordt geverifieerd.
+REM  Robuust: zoekt OMHOOG in de mapstructuur tot build.py gevonden is.
+REM  Dus het maakt niet uit waar je de repo hebt uitgepakt.
 REM ====================================================================
 setlocal enableextensions
 
-REM --- Voer de repo-root uit het pad van dit script (release\windows) ---
-REM Probeer ..\.., dan .., dan . (mooi voor verschillende structuur).
-set "ROOT=%~dp0..\.."
-if not exist "%ROOT%\build.py" set "ROOT=%~dp0.."
-if not exist "%ROOT%\build.py" set "ROOT=%~dp0"
+REM --- Zoek omhoog naar de repo-root (waar build.py zit) ---
+set "CUR=%~dp0"
+set "COUNT=0"
+set "ROOT="
 
+:loop
+if exist "%CUR%build.py" (
+    set "ROOT=%CUR%"
+    goto :done
+)
+set "CUR=%CUR%.."
+set /A COUNT+=1
+if %COUNT% LSS 20 goto :loop
+
+:done
 echo.
 echo  ÔÜø´©Å  Uranium ÔÇö Windows build
 echo  ------------------------------
-echo  Repo-root: %ROOT%
-echo.
 
-REM --- Verifieer de repo-root (build.py moet daar zijn) ---
-if not exist "%ROOT%\build.py" (
-  echo  [fout] Kan de repo-root niet vinden. Expected build.py op: %ROOT%
-  echo         Zorg dat dit script in release\windows zit, binnen de repo.
-  echo         (Zoek in de repo naar het bestand build.py om de juiste map te vinden.)
+if not defined ROOT (
+  echo  [fout] build.py niet gevonden vanaf: %~dp0
+  echo         Het script zoekt 20 niveaus omhoog — controleer waar je de
+  echo         repo hebt uitgepakt. build.py moet in de repo-root zitten.
   pause
   exit /b 1
 )
+
+echo  Repo-root: %ROOT%
+echo.
 
 REM --- 1. Python controle ---
 where python >nul 2>nul
@@ -45,7 +54,7 @@ if not exist "%ROOT%\.venv\Scripts\python.exe" (
   echo  [1/4] Virtuele omgeving aanmaken op: %ROOT%\.venv
   python -m venv "%ROOT%\.venv"
   if errorlevel 1 (
-    echo  [fout] Venu mislukt. Controleer dat %ROOT%\.venv aan te maken is.
+    echo  [fout] Venv mislukt. Controleer dat %ROOT%\.venv aan te maken is.
     pause
     exit /b 1
   )
