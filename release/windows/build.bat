@@ -1,16 +1,28 @@
 @echo off
 REM ====================================================================
-REM  Uranium — Windows build (eerste bestand in deze map)
-REM  Bouwt een staand Uranium.exe. Draai dit als eerste:
-REM      release\windows\build.bat
-REM  Resultaat: Uranium.exe in deze map (plus dist\Uranium.exe).
+REM  Uranium — Windows build
+REM  Bouwt een staand Uranium.exe.
 REM
-REM  Robuust: zoekt OMHOOG in de mapstructuur tot build.py gevonden is.
-REM  Dus het maakt niet uit waar je de repo hebt uitgepakt.
+REM  Drie manieren om de repo te vinden:
+REM    1. Als argument:        build.bat "C:\pad\naar\repo"
+REM    2. Automatisch:         zoekt omhoog vanaf dit script
+REM    3. Interactief:         als dat faalt, vraagt hij het pad
+REM
+REM  Resultaat: Uranium.exe in deze map (plus dist\Uranium.exe).
 REM ====================================================================
 setlocal enableextensions
 
-REM --- Zoek omhoog naar de repo-root (waar build.py zit) ---
+echo.
+echo  ÔÜø´©Å  Uranium ÔÇö Windows build
+echo  ------------------------------
+
+REM --- 1. Repo-pad als argument: build.bat "C:\pad\naar\repo" ---
+if not "%~1"=="" (
+    set "ROOT=%~1"
+    goto :verify
+)
+
+REM --- 2. Automatisch omhoog-zoeken ---
 set "CUR=%~dp0"
 set "COUNT=0"
 set "ROOT="
@@ -18,25 +30,36 @@ set "ROOT="
 :loop
 if exist "%CUR%build.py" (
     set "ROOT=%CUR%"
-    goto :done
+    goto :verify
 )
 set "CUR=%CUR%.."
 set /A COUNT+=1
 if %COUNT% LSS 20 goto :loop
 
-:done
+:verify
+if exist "%ROOT%build.py" goto :found
+
+REM --- 3. Interactief: vraag het pad ---
+echo  [fout] build.py niet gevonden vanaf: %~dp0
 echo.
-echo  ÔÜø´©Å  Uranium ÔÇö Windows build
-echo  ------------------------------
+echo  Het script zoekt omhoog, maar vindt de repo niet. Geef het complete
+echo  pad naar de repo-root ^(de map waar build.py in zit^) op.
+echo  Voorbeeld: C:\Users\jouwnaam\Downloads\idk-okay
+echo.
+set "ROOT="
+set /P "ROOT=Repo-pad: "
+if "%ROOT%"=="" goto :norepo
 
-if not defined ROOT (
-  echo  [fout] build.py niet gevonden vanaf: %~dp0
-  echo         Het script zoekt 20 niveaus omhoog — controleer waar je de
-  echo         repo hebt uitgepakt. build.py moet in de repo-root zitten.
-  pause
-  exit /b 1
-)
+if exist "%ROOT%build.py" goto :found
 
+:norepo
+echo.
+echo  [fout] Geen valide repo-pad. build.py moet in de repo-root zitten.
+echo         Controleer het pad en probeer opnieuw.
+pause
+exit /b 1
+
+:found
 echo  Repo-root: %ROOT%
 echo.
 
@@ -54,7 +77,7 @@ if not exist "%ROOT%\.venv\Scripts\python.exe" (
   echo  [1/4] Virtuele omgeving aanmaken op: %ROOT%\.venv
   python -m venv "%ROOT%\.venv"
   if errorlevel 1 (
-    echo  [fout] Venv mislukt. Controleer dat %ROOT%\.venv aan te maken is.
+    echo  [fout] Venv mislukt.
     pause
     exit /b 1
   )
@@ -68,7 +91,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-REM --- 3. Bouw de .exe (absoluut pad) ---
+REM --- 3. Bouw de .exe ---
 echo  [3/4] Bouw Uranium.exe...
 "%ROOT%\.venv\Scripts\python.exe" "%ROOT%\build.py"
 if errorlevel 1 (

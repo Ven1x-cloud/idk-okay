@@ -1,38 +1,57 @@
 #!/usr/bin/env bash
 # =====================================================================
-#  Uranium — Linux build (eerste bestand in deze map)
-#  Bouwt een staand Uranium-applicatiebestand. Draai dit als eerste:
-#      chmod +x release/linux/build.sh && ./release/linux/build.sh
-#  Resultaat: "Uranium" in deze map (plus dist/Uranium).
+#  Uranium — Linux build
+#  Bouwt een staand Uranium-applicatiebestand.
 #
-#  Robuust: zoekt OMHOOG in de mapstructuur tot build.py gevonden is.
-#  Dus het maakt niet uit waar je de repo hebt uitgepakt.
+#  Drie manieren om de repo te vinden:
+#    1. Als argument:    ./build.sh "/pad/naar/repo"
+#    2. Automatisch:     zoekt omhoog vanaf dit script
+#    3. Interactief:     als dat faalt, vraagt hij het pad
+#
+#  Resultaat: "Uranium" in deze map (plus dist/Uranium).
 # =====================================================================
 set -e
-
-# --- Zoek omhoog naar de repo-root (waar build.py zit) ---
-SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
-CUR="$SELF_DIR"
-COUNT=0
-ROOT=""
-
-while [ "$COUNT" -lt 20 ]; do
-    if [ -f "$CUR/build.py" ]; then
-        ROOT="$CUR"
-        break
-    fi
-    CUR="$CUR/.."
-    COUNT=$((COUNT + 1))
-done
 
 echo
 echo "  ÔÜø´©Å  Uranium ÔÇö Linux build"
 echo "  -------------------------"
 
-if [ -z "$ROOT" ]; then
-    echo "  [fout] build.py niet gevonden vanaf: $SELF_DIR"
-    echo "         Het script zoekt 20 niveaus omhoog — controleer waar je de"
-    echo "         repo hebt uitgepakt. build.py moet in de repo-root zitten."
+# --- 1. Repo-pad als argument ---
+if [ -n "$1" ]; then
+    ROOT="$1"
+fi
+
+# --- 2. Automatisch omhoog-zoeken ---
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/build.py" ]; then
+    ROOT=""
+    SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+    CUR="$SELF_DIR"
+    COUNT=0
+    while [ "$COUNT" -lt 20 ]; do
+        if [ -f "$CUR/build.py" ]; then
+            ROOT="$CUR"
+            break
+        fi
+        CUR="$CUR/.."
+        COUNT=$((COUNT + 1))
+    done
+fi
+
+# --- 3. Interactief: vraag het pad ---
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/build.py" ]; then
+    echo
+    echo "  [fout] build.py niet gevonden vanaf: $(dirname "$0")"
+    echo
+    echo "  Het script zoekt omhoog, maar vindt de repo niet. Geef het complete"
+    echo "  pad naar de repo-root (de map waar build.py in zit) op."
+    echo "  Voorbeeld: /home/jij/Downloads/idk-okay"
+    echo
+    read -r -p "Repo-pad: " ROOT
+fi
+
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/build.py" ]; then
+    echo
+    echo "  [fout] Geen valide repo-pad. build.py moet in de repo-root zitten."
     exit 1
 fi
 
@@ -56,14 +75,14 @@ echo "  [2/4] Afhankelijkheden installeren (incl. PyInstaller)..."
 "$PY" -m pip install --quiet --upgrade pip
 "$PY" -m pip install --quiet -r "$ROOT/requirements.txt" pyinstaller
 
-# --- 3. Bouw het executable (absoluut pad) ---
+# --- 3. Bouw het executable ---
 echo "  [3/4] Bouw Uranium (Linux)..."
 "$PY" "$ROOT/build.py" --linux
 
 # --- 4. Kopieer het resultaat naar deze map ---
 echo "  [4/4] Kopieer resultaat naar deze map..."
-cp -f "$ROOT/dist/Uranium" "$SELF_DIR/Uranium"
-chmod +x "$SELF_DIR/Uranium"
+cp -f "$ROOT/dist/Uranium" "$(dirname "$0")/Uranium"
+chmod +x "$(dirname "$0")/Uranium"
 
 echo
 echo "  ✅ Klaar! Draai in deze map:  ./Uranium"
