@@ -1,21 +1,35 @@
 #!/usr/bin/env python3
-"""Uranium — entry point (tkinter desktop-app, géén website).
+"""Uranium — startpunt met zelf-assemblage (bootstrap).
 
-Start de pure-Python/tkinter GUI. Geen browser, geen web-server: de AI-agent
-draait in een achtergrond-thread en de GUI communiceert direct via de Bridge.
-Bij eerste start assembly de app zichzelf (Ollama + model) en toont het
-hexagon-laadscherm (orb + stippen + laadbalk).
+Eerste start (met systeem-Python):
+  - maakt een virtuele omgeving (.venv),
+  - installeert de afhankelijkheden,
+  - maakt het orb-icoon + een bureaublad-shortcut,
+  - en re-launcht zichzelf onder de venv-python.
+
+Daarna start de tkinter-GUI (laadscherm → 3-kolom-app). Bij eerste start
+checkt + installeert de GUI zelf Ollama + het model (splash toont progress).
+
+Géén website, géén browser — pure Python/tkinter.
 """
 import sys
-
-# Mock-modus via omgevingsvariabele (testen zonder Ollama).
-from app.config import MOCK  # noqa: E402  (lees MOCK vóór app-imports)
+from app import bootstrap
 
 
-def main() -> None:
-    from app.gui import run
+def _print(msg: str) -> None:
+    print(f"[Uranium] {msg}", flush=True)
 
-    run()
+
+def main():
+    # Eerste start: bouw de omgeving op en re-launch onder de venv-python.
+    # (bootstrap eindigt het proces als een re-launch nodig is.)
+    bootstrap.ensure_environment(_print)
+
+    # Nu draaien we in de venv-python met alle afhankelijkheden.
+    from app.config import MOCK
+    import app.gui
+
+    app.gui.run()
 
 
 if __name__ == "__main__":

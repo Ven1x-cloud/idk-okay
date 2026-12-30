@@ -1,76 +1,76 @@
 #!/usr/bin/env bash
-# =====================================================================
-#  Uranium — Linux build (haalt de repo zelf van GitHub via Git)
+# ==================================================================
+#  Uranium — launcher (Linux)
 #
-#  Geef je Git-authenticatie al goed (github.com). Het script:
-#    1. Clone/update de repo van GitHub naar een werkmap
-#    2. Checkt out de juiste branch
-#    3. Bouwt Uranium
-#    4. Legt Uranium in deze map
+#  De app regelt alles zelf bij eerste start:
+#    - maak een virtuele omgeving (.venv)
+#    - installeer de afhankelijkheden
+#    - haal Ollama + model op
+#    - maak een bureaublad-shortcut met icoon
+#    - start de tkinter-GUI
 #
-#  Argumenten (allemaal optioneel):
-#    ./build.sh [branch] [repo-url] [werkmap]
-# =====================================================================
-set -e
+#  Je hoeft alleen Python 3.11+ te hebben. Draai dit script — het zoekt
+#  zelf de repo-root en start de app.
+#
+#  Argumenten (optioneel):
+#    ./build.sh [repo-pad]
+#    voorbeeld:  ./build.sh
+#                ./build.sh ~/Downloads/idk-okay
+# ==================================================================
+set -u
 
-# --- Configuratie (defaults, overridbaar via argumenten) ---
-BRANCH="${1:-arena/4bf0ae79-idk-okay}"
-REPO_URL="${2:-https://github.com/Ven1x-cloud/idk-okay.git}"
-WORK="${3:-$(cd "$(dirname "$0")" && pwd)/uranium-build}"
-SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+# --- Zoek de repo-root (waar uranium.py in zit) ---
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${1:-}"
 
-echo
-echo "  ÔÜø´©Å  Uranium ÔÇö Linux build"
-echo "  -------------------------"
-echo "  Repo:     $REPO_URL"
-echo "  Branch:   $BRANCH"
-echo "  Werkmap:  $WORK"
-echo
+if [ -z "$ROOT" ]; then
+    # Zoek omhoog naar uranium.py (max 10 niveaus)
+    D="$SCRIPT_DIR"
+    for _ in $(seq 1 10); do
+        if [ -f "$D/uranium.py" ]; then
+            ROOT="$D"
+            break
+        fi
+        D="$(dirname "$D")"
+        [ "$D" = "/" ] && break
+    done
+fi
 
-# --- 1. Git controle ---
-if ! command -v git >/dev/null 2>&1; then
-    echo "  [fout] Git niet gevonden. Installeer Git."
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/uranium.py" ]; then
+    echo
+    echo "  [fout] Kon de repo-root niet vinden (uranium.py missing)."
+    echo "         Geef het pad als argument:  ./build.sh <repo-pad>"
+    echo "         voorbeeld:  ./build.sh ~/Downloads/idk-okay"
+    echo
+    read -r -p "Repo-pad: " ROOT
+    if [ ! -f "$ROOT/uranium.py" ]; then
+        echo "  [fout] Geen geldig repo-pad."
+        exit 1
+    fi
+fi
+
+# --- Python controle ---
+PY=""
+for c in python3 python; do
+    if command -v "$c" >/dev/null 2>&1; then PY="$c"; break; fi
+done
+if [ -z "$PY" ]; then
+    echo "  [fout] Python niet gevonden. Installeer Python 3.11+."
     exit 1
 fi
 
-# --- 2. Clone of update de repo ---
-if [ -d "$WORK/.git" ]; then
-    echo "  [1/5] Repo aanwezig — updaten van GitHub..."
-    git -C "$WORK" fetch origin "$BRANCH"
-    git -C "$WORK" checkout "$BRANCH" 2>/dev/null || git -C "$WORK" checkout -b "$BRANCH" "origin/$BRANCH"
-    git -C "$WORK" pull origin "$BRANCH"
-else
-    echo "  [1/5] Clone de repo van GitHub..."
-    git clone --branch "$BRANCH" "$REPO_URL" "$WORK"
-fi
+echo
+echo "  ÔÜø´©Å  Uranium — starten"
+echo "  --------------------------------------------------"
+echo "  Repo:  $ROOT"
+echo
+echo "  De app zet zichzelf op (venv + afhankelijkheden + Ollama) en"
+echo "  start dan de GUI. Eerste start kan even duren."
+echo
 
-ROOT="$WORK"
-
-# --- 3. Python controle ---
-PY=python3
-if ! command -v "$PY" >/dev/null 2>&1; then
-    echo "  [fout] Python3 niet gevonden. Installeer Python 3.11+."
-    exit 1
-fi
-
-# --- 4. Virtuele omgeving + afhankelijkheden (absoluut pad) ---
-if [ ! -x "$ROOT/.venv/bin/python" ]; then
-    echo "  [2/5] Virtuele omgeving aanmaken op: $ROOT/.venv"
-    "$PY" -m venv "$ROOT/.venv"
-fi
-PY="$ROOT/.venv/bin/python"
-echo "  [3/5] Afhankelijkheden installeren (incl. PyInstaller)..."
-"$PY" -m pip install --quiet --upgrade pip
-"$PY" -m pip install --quiet -r "$ROOT/requirements.txt" pyinstaller
-
-# --- 5. Bouw het executable ---
-echo "  [4/5] Bouw Uranium (Linux)..."
-"$PY" "$ROOT/build.py" --linux
-
-# --- 6. Kopieer het resultaat naar deze map ---
-echo "  [5/5] Kopieer resultaat naar deze map..."
-cp -f "$ROOT/dist/Uranium" "$SELF_DIR/Uranium"
-chmod +x "$SELF_DIR/Uranium"
+# --- Start de app (bootstrap regelt de rest) ---
+cd "$ROOT" || exit 1
+"$PY" uranium.py
 
 echo
-echo "  ✅ Klaar! Draai in deze map:  ./Uranium"
+echo "  (App eindigde — sluit het venster als je klaar bent.)"

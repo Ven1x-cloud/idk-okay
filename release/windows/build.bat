@@ -1,110 +1,76 @@
 @echo off
 REM ====================================================================
-REM  Uranium — Windows build (haalt de repo zelf van GitHub via Git)
+REM  Uranium — launcher (Windows)
 REM
-REM  Geef je Git-authenticatie al goed (github.com). Het script:
-REM    1. Clone/update de repo van GitHub naar een werkmap
-REM    2. Checkt out de juiste branch
-REM    3. Bouwt Uranium.exe
-REM    4. Legt Uranium.exe in deze map
+REM  De app regelt alles zelf bij eerste start:
+REM    - maak een virtuele omgeving (.venv)
+REM    - installeer de afhankelijkheden
+REM    - haal Ollama + model op
+REM    - maak een bureaublad-shortcut met icoon
+REM    - start de tkinter-GUI
 REM
-REM  Argumenten (allemaal optioneel):
-REM    build.bat [branch] [repo-url] [werkmap]
+REM  Je hoeft alleen Python 3.11+ te hebben. Draai dit script (of dubbelklik
+REM  het) — het zoekt zelf de repo-root en start de app.
+REM
+REM  Argumenten (optioneel):
+REM    build.bat [repo-pad]
 REM    voorbeeld:  build.bat
-REM                 build.bat arena/4bf0ae79-idk-okay
+REM                build.bat C:\Users\jouw\Downloads\idk-okay
 REM ====================================================================
 setlocal enableextensions
 
-REM --- Configuratie (defaults, overridbaar via argumenten) ---
-set "BRANCH=%~1"
-if "%BRANCH%"=="" set "BRANCH=arena/4bf0ae79-idk-okay"
-set "REPO_URL=%~2"
-if "%REPO_URL%"=="" set "REPO_URL=https://github.com/Ven1x-cloud/idk-okay.git"
-set "WORK=%~3"
-if "%WORK%"=="" set "WORK=%~dp0uranium-build"
-
-echo.
-echo  ÔÜø´©Å  Uranium ÔÇö Windows build
-echo  --------------------------------------------------
-echo  Repo:     %REPO_URL%
-echo  Branch:   %BRANCH%
-echo  Werkmap:  %WORK%
-echo.
-
-REM --- 1. Git controle ---
-where git >nul 2>nul
-if errorlevel 1 (
-  echo  [fout] Git niet gevonden. Installeer Git van https://git-scm.com
-  echo         en probeer opnieuw.
-  pause
-  exit /b 1
+REM --- Zoek de repo-root (waar uranium.py + build.py in zitten) ---
+set "STARTDIR=%~dp0"
+set "ROOT="
+for /f "delims=" %%I in ('dir /b /s "%STARTDIR%*.py" 2^>nul ^| findstr /r /c:"\\uranium\.py$"') do (
+    if not defined ROOT set "ROOT=%%~dpI"
+)
+if not defined ROOT (
+    REM Fallback: 3 niveaus omhoog
+    for %%A in ("%STARTDIR:~0,-1%") do (
+        for %%B in ("%%~dpA") do (
+            for %%C in ("%%~dpB") do set "ROOT=%%~dpC"
+        )
+    )
+    set "ROOT=%ROOT:~0,-1%"
 )
 
-REM --- 2. Clone of update de repo ---
-if exist "%WORK%\.git" (
-  echo  [1/5] Repo aanwezig — updaten van GitHub...
-  git -C "%WORK%" fetch origin "%BRANCH%"
-  if errorlevel 1 (
-    echo  [fout] Kon de repo niet ophalen. Controleer je Git-auth / internet.
-    pause
-    exit /b 1
-  )
-  git -C "%WORK%" checkout "%BRANCH%" 2>nul || git -C "%WORK%" checkout -b "%BRANCH%" "origin/%BRANCH%"
-  git -C "%WORK%" pull origin "%BRANCH%"
-) else (
-  echo  [1/5] Clone de repo van GitHub...
-  git clone --branch "%BRANCH%" "%REPO_URL%" "%WORK%"
-  if errorlevel 1 (
-    echo  [fout] Clone mislukt. Controleer je Git-auth ^(private repo?^) / internet.
-    echo         Als de repo privé is, zorg dat je in Git ingelogd bent.
-    pause
-    exit /b 1
-  )
+if not exist "%ROOT%\uranium.py" (
+    echo.
+    echo  [fout] Kon de repo-root niet vinden ^(uranium.py missing^).
+    echo         Geef het pad als argument:  build.bat ^<repo-pad^>
+    echo         voorbeeld:  build.bat C:\Users\jouw\Downloads\idk-okay
+    echo.
+    set /p "ROOT=Repo-pad: "
+    if not exist "%ROOT%\uranium.py" (
+        echo  [fout] Geen geldig repo-pad.
+        pause
+        exit /b 1
+    )
 )
 
-set "ROOT=%WORK%"
-
-REM --- 3. Python controle ---
+REM --- Python controle ---
 where python >nul 2>nul
 if errorlevel 1 (
-  echo  [fout] Python niet gevonden. Installeer Python 3.11+ van https://python.org
-  echo         en vink "Add Python to PATH" aan.
-  pause
-  exit /b 1
-)
-
-REM --- 4. Virtuele omgeving + afhankelijkheden (absoluut pad) ---
-if not exist "%ROOT%\.venv\Scripts\python.exe" (
-  echo  [2/5] Virtuele omgeving aanmaken op: %ROOT%\.venv
-  python -m venv "%ROOT%\.venv"
-  if errorlevel 1 (
-    echo  [fout] Venv mislukt.
+    echo  [fout] Python niet gevonden. Installeer Python 3.11+ van https://python.org
+    echo         en vink "Add Python to PATH" aan.
     pause
     exit /b 1
-  )
 )
-echo  [3/5] Afhankelijkheden installeren (incl. PyInstaller)...
-"%ROOT%\.venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-"%ROOT%\.venv\Scripts\python.exe" -m pip install --quiet -r "%ROOT%\requirements.txt" pyinstaller
-if errorlevel 1 (
-  echo  [fout] Afhankelijkheden installeren mislukt.
-  pause
-  exit /b 1
-)
-
-REM --- 5. Bouw de .exe ---
-echo  [4/5] Bouw Uranium.exe...
-"%ROOT%\.venv\Scripts\python.exe" "%ROOT%\build.py"
-if errorlevel 1 (
-  echo  [fout] Build mislukt.
-  pause
-  exit /b 1
-)
-
-REM --- 6. Kopieer het resultaat naar deze map ---
-echo  [5/5] Kopieer resultaat naar deze map...
-copy /Y "%ROOT%\dist\Uranium.exe" "%~dp0Uranium.exe" >nul
 
 echo.
-echo  ✅ Klaar! Draai in deze map:  Uranium.exe
+echo  ÔÜø´©Å  Uranium — starten
+echo  --------------------------------------------------
+echo  Repo:  %ROOT%
+echo.
+echo  De app zet zichzelf op ^(venv + afhankelijkheden + Ollama^) en
+echo  start dan de GUI. Eerste start kan even duren.
+echo.
+
+REM --- Start de app (bootstrap regelt de rest) ---
+cd /d "%ROOT%"
+python uranium.py
+
+echo.
+echo  (App eindigde — sluit het venster als je klaar bent.)
 pause

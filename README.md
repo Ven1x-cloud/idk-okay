@@ -15,7 +15,11 @@ python uranium.py        :: Windows
 ```bash
 python3 uranium.py      # Linux
 ```
-De app start zelf: checkt Ollama, installeert + downloadt het model bij eerste start, en toont het laadscherm.
+**De app regelt alles zelf bij eerste start** — je hoeft niks handmatig te installeren:
+- maakt een **virtuele omgeving** (`.venv`) + installeert de afhankelijkheden,
+- haalt **Ollama + het model** op (splash toont de progress),
+- maakt een **bureaublad-shortcut** met het orb-icoon,
+- en start dan de GUI (laadscherm → 3-kolom-app).
 
 ## Cross-platform: Windows én Linux
 
@@ -23,9 +27,11 @@ De app is **één code-base** (pure Python/tkinter) en draait op **Windows én L
 (macOS volgt). Op Linux heeft de AI échte muis/toetsenbord-injectie (pynput-X11);
 de transparante **overlay-cursor** is Windows-only.
 
-**Staand applicatie-bestand** (één file, geen Python-installatie, **geen terminal**):
-- **Windows:** `python build.py` → `dist\Uranium.exe`
-- **Linux:** `chmod +x build_linux.sh && ./build_linux.sh` → `dist/Uranium`
+**Starten via het launcher-script** (zoekt zelf de repo-root):
+- **Windows:** dubbelklik `release\windows\build.bat` (of `build.bat` in een terminal)
+- **Linux:** `chmod +x release/linux/build.sh && ./release/linux/build.sh`
+
+Beide launchers starten `python uranium.py` — de app zelf zet de omgeving op.
 > Let op: PyInstaller bouwt **platform-specifiek** — bouw de Linux-binary op Linux,
 > de `.exe` op Windows. Beide komen uit dezezelfde code-base.
 

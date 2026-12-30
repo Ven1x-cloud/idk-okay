@@ -1,5 +1,5 @@
-fastapi>=0.110
-uvicorn[standard]>=0.29
+# Uranium — afhankelijkheden voor de tkinter desktop-app (géén website).
+# De app installeert deze zelf via de bootstrap bij eerste start.
 requests>=2.31
 psutil>=5.9
 # Muis/toetsenbord-injectie: pynput werkt op Windows (win32) en Linux (X11).

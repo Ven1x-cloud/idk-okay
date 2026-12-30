@@ -6,6 +6,10 @@ logs/
 actions.jsonl
 data/
 
+# Zelf-gegenereerde icoon (bootstraap maakt dit bij eerste start)
+uranium.ico
+uranium.png
+
 # PyInstaller build-uitvoer
 dist/
 build/
