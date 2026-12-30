@@ -17,8 +17,12 @@ class Bridge:
     def set_loop(self, loop):
         self.loop = loop
 
-    async def emit(self, event: dict):
-        """Van agent-thread naar GUI: zet een event op de queue."""
+    def emit(self, event: dict):
+        """Van agent-thread naar GUI: zet een event op de queue.
+
+        Sync: het is een thread-safe queue.put, dus geen await nodig —
+        zowel de asyncio-agent-thread als de GUI-thread kunnen het roepen.
+        """
         self.queue.put(dict(event))
 
     def resolve(self, pid: str, ok: bool, seconds: int = 60):

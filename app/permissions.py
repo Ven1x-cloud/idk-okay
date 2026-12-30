@@ -31,7 +31,9 @@ def set_loop(loop) -> None:
 
 async def emit(ev: dict) -> None:
     if _emit:
-        await _emit(ev)
+        result = _emit(ev)
+        if asyncio.iscoroutine(result) or isinstance(result, asyncio.Future):
+            await result
 
 
 class Permissions:

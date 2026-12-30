@@ -46,6 +46,7 @@ class App:
         self.root.configure(bg=BG)
         self.bridge = Bridge()
         self.busy = False
+        self.panes = {}
         self.grants = {}
         self.grant_timers = {}
         self.panic_on = False
@@ -80,6 +81,7 @@ class App:
                 lambda: asyncio.ensure_future(self._self_assemble()))
         else:
             loading_mod.set_ready("Klaar")
+            self.root.after(0, self._close_splash)
         loop.run_forever()
 
     async def _self_assemble(self):
@@ -106,6 +108,7 @@ class App:
         cv = tk.Canvas(self.splash, width=sw, height=sh, bg=BG,
                       highlightthickness=0)
         cv.pack()
+        self.splash_canvas = cv
         # orb + hexdots + laadbalk + status
         self.splash_orb = Orb(cv, size=120, cx=sw // 2, cy=sh // 2 - 60)
         self.splash_hex = HexDots(cv, cx=sw // 2, cy=sh // 2 + 60, r=52)
@@ -146,21 +149,21 @@ class App:
         self.splash_hex.draw()
         # laadbalk
         if st["error"]:
-            self.splash.delete(self.splash_barfill)
-            self.splash_barfill = self.splash.create_rectangle(
+            self.splash_canvas.delete(self.splash_barfill)
+            self.splash_barfill = self.splash_canvas.create_rectangle(
                 sw // 2 - 120, self.splash.winfo_height() - 70,
                 sw // 2 + 120, self.splash.winfo_height() - 58,
                 fill=BAD, outline="")
         elif st["mode"] == "ready":
-            self.splash.delete(self.splash_barfill)
-            self.splash_barfill = self.splash.create_rectangle(
+            self.splash_canvas.delete(self.splash_barfill)
+            self.splash_barfill = self.splash_canvas.create_rectangle(
                 sw // 2 - 120, self.splash.winfo_height() - 70,
                 sw // 2 + 120, self.splash.winfo_height() - 58,
                 fill=OK, outline="")
         elif st["progress"]:
             w = 240 * st["progress"] / 100
-            self.splash.delete(self.splash_barfill)
-            self.splash_barfill = self.splash.create_rectangle(
+            self.splash_canvas.delete(self.splash_barfill)
+            self.splash_barfill = self.splash_canvas.create_rectangle(
                 sw // 2 - 120, self.splash.winfo_height() - 70,
                 sw // 2 - 120 + w, self.splash.winfo_height() - 58,
                 fill=ACCENT, outline="")
@@ -390,7 +393,9 @@ class App:
                         fg=TXT if n == name else DIM)
         for n, p in self.panes.items():
             p.pack_forget()
-        self.panes[name].pack(fill=tk.BOTH, expand=True)
+        pane = self.panes.get(name)
+        if pane is not None:
+            pane.pack(fill=tk.BOTH, expand=True)
 
     def _hide_main(self):
         self.main_frame.pack_forget()
@@ -588,6 +593,7 @@ class App:
 
     def _toggle_panic(self):
         on = not self.panic_on
+        self.panic_on = on
         permissions.perm.set_panic(on)
         self.bridge.emit({"type": "panic", "on": on})
         self._render_panic()
