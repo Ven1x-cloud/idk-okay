@@ -15,12 +15,18 @@ from .config import settings
 AUDIT_PATH = Path(__file__).resolve().parent.parent / "actions.jsonl"
 APPROVAL_TIMEOUT = 120  # seconden wachten op jouw klik
 
-_emit = None  # door server.py gezet
+_emit = None  # door bridge.py gezet
+_loop = None  # asyncio-loop voor threadsafe resolve
 
 
 def set_emit(fn) -> None:
     global _emit
     _emit = fn
+
+
+def set_loop(loop) -> None:
+    global _loop
+    _loop = loop
 
 
 async def emit(ev: dict) -> None:
@@ -87,6 +93,23 @@ class Permissions:
         if not p or p["fut"].done():
             return False
         if action == "approve":
+            secs = max(5, int(seconds))
+            self.grants[p["cap"]] = time.time() + secs
+            p["fut"].set_result(True)
+            return True
+        p["fut"].set_result(False)
+        return False
+
+    def resolve_threadsafe(self, pid: str, ok: bool, seconds: int = 60) -> bool:
+        """Resolveer een pending toestemming op de asyncio-thread.
+
+        Aangeroepen door de GUI via bridge.resolve() (die dit via
+        call_soon_threadsafe op de juiste thread zet).
+        """
+        p = self.pending.pop(pid, None)
+        if not p or p["fut"].done():
+            return False
+        if ok:
             secs = max(5, int(seconds))
             self.grants[p["cap"]] = time.time() + secs
             p["fut"].set_result(True)

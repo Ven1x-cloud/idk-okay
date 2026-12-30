@@ -1,33 +1,31 @@
-# ⚛️ Uranium — Tier-3 AI-agent voor je laptop (prototype)
+# ⚛️ Uranium — Tier-3 AI-agent voor je laptop
 
-Een AI die écht je laptop kan besturen: muis, toetsenbord, en **jij ziet het gebeuren** als een gekleurde cursor met naamlabel. Jij houdt de sleutels: elke bevoegdheid vraagt om toestemming (met timer), en de AI kan nooit bij z'n eigen machtegingen. Inspiratie: **Open Ultron** — een open-source AI-agent die met een morphende orb en een eigen cursor je PC besturing.
+Een AI die écht je laptop kan besturen: muis, toetsenbord, en **jij ziet het gebeuren** als een gekleurde cursor met naamlabel. Jij houdt de sleutels: elke bevoegdheid vraagt om toestemming (met timer), en de AI kan nooit bij z'n eigen machtegingen. Inspiratie: **Open Ultron** — een morphende orb en een eigen cursor die je PC besturing.
+
+**Échte desktop-app** — opgebouwd in **pure Python + tkinter** (**géén website, géén browser**). Bij eerste start assembly de app zichzelf (Ollama + model) en toont het **hexagon-laadscherm** (orb + stippen + laadbalk). De `.exe` opent **geen terminal-venster**.
 
 📖 Volledig ontwerp: [`docs/ONTWERP.md`](docs/ONTWERP.md)
 
+## Snelstart
+
+**Direct starten** (met Python):
+```bat
+python uranium.py        :: Windows
+```
+```bash
+python3 uranium.py      # Linux
+```
+De app start zelf: checkt Ollama, installeert + downloadt het model bij eerste start, en toont het laadscherm.
+
 ## Cross-platform: Windows én Linux
 
-De app is **één code-base** en draait op **Windows én Linux** (macOS volgt). Op Linux
-heeft de AI échte muis/toetsenbord-injectie (pynput-X11); de transparante
-**overlay-cursor** is Windows-only, daar tekent de web-UI een virtuele cursor.
+De app is **één code-base** (pure Python/tkinter) en draait op **Windows én Linux**
+(macOS volgt). Op Linux heeft de AI échte muis/toetsenbord-injectie (pynput-X11);
+de transparante **overlay-cursor** is Windows-only.
 
-**Linux (Linux Mint / Ubuntu USB) — twee manieren:**
-
-1. **Direct starten** (geen build nodig):
-   ```bash
-   chmod +x run.sh && ./run.sh
-   ```
-   Maakt een venv, installeert de afhankelijkheden en start de app op `http://127.0.0.1:8765`.
-2. **Staand applicatie-bestand** (één file, geen Python-installatie):
-   ```bash
-   chmod +x build_linux.sh && ./build_linux.sh
-   # → dist/Uranium  (draai dat dan zo: ./dist/Uranium, of dubbelklik)
-   ```
-
-**Windows — staand executable:**
-```bat
-python build.py
-# → dist\Uranium.exe
-```
+**Staand applicatie-bestand** (één file, geen Python-installatie, **geen terminal**):
+- **Windows:** `python build.py` → `dist\Uranium.exe`
+- **Linux:** `chmod +x build_linux.sh && ./build_linux.sh` → `dist/Uranium`
 > Let op: PyInstaller bouwt **platform-specifiek** — bouw de Linux-binary op Linux,
 > de `.exe` op Windows. Beide komen uit dezezelfde code-base.
 
@@ -65,27 +63,25 @@ Dan tekent de AI een vierkantje met z'n cursor zonder dat Ollama nodig is — ha
 | **Audit-log** | Elke actie wordt vastgelegd (append-only) |
 | **Laadscherm** | 6-hoekig hexagon met een **vloeistof** die beweegt: tool *N* → hoek *N*, antwoord → midden, fout → midden + trillen + rood. Randen: geel/groen-combinatie. Bij het laden draait de vloeistof 1→2→3→4→5→6, met laadbalk + statustekst |
 
-## Laadscherm: het hexagon + vloeistof
+## Laadscherm: orb + hexagon + stippen
 
-In plaats van een saaie cmd opent de app een **Uranium laadscherm**: een
-**6-hoekig hexagon** met een **vloeistof** die meebeweegt met wat de AI doet.
+In plaats van een saaie cmd toont de app een **hexagon-laadscherm**:
+- **Logo:** de **orb** (het morphende 3D-achtige bolletje, hetzelfde als boven de chat).
+- **Hexagon:** 6 **hoek-punten** verbonden door **grijze lijnen**.
+- **Stippen** (in plaats van vloeistof): bewegende dots die meebewegen met de AI.
 
-**De regels van de vloeistof:**
-- De AI gebruikt **tool *N*** → de vloeistof gaat naar **hoek *N***.
-- De AI gaat **antwoorden** → de vloeistof gaat naar het **midden**.
-- **Fout** → de vloeistof gaat naar het midden, **de hexagon trilt** even,
-  en de app gaat **rood**.
-- De **6 randen** van de hexagon kleurden door een **geel/groen-combinatie**
-  (elk hoek een eigen tint, cyclisch).
+**De regels van de stippen:**
+- **Laadende** → stippen draaien met **stagger-delay** in een cirkel (meer ruimte
+  aan het begin van het rondje, minder aan het einde = bunching).
+- **AI idle** → stippen draaien **zonder delay**, hoek naar hoek in een cirkel.
+- **AI denkt** → alle stippen naar het **midden**.
+- **Tool *N*** → stippen naar **hoek *N***.
+- **Fout** → stippen naar midden, **hexagon trilt**, app gaat **rood**.
 
-**Tijdens het laden:** de vloeistof draait in een rondje **1 → 2 → 3 → 4 → 5 → 6**,
-met een **laadbalk** en onder de balk een **statustekst** van wat er geload
-wordt — bijv. de eerste keer: **“Setting up for the first time”**, dan
-“Ollama installeren…”, “Model downloaden…”, en “Klaar”. Zodra de AI klaar is
-gaat het laadscherm dicht en opent de app.
-
-> De transparante overlay-cursor is Windows-only; op Linux tekent de
-> web-UI de cursor. Het hexagon-laadscherm werkt op **beide**.
+**Tijdens het laden:** laadbalk + statustekst van wat er geload wordt — bijv.
+de eerste keer: **“Setting up for the first time”**, dan “Ollama installeren…”,
+“Model downloaden…”, “Klaar”. Zodra de AI klaar is gaat het laadscherm dicht en
+opent de app.
 
 ## Veiligheid (belangrijk)
 

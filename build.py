@@ -2,46 +2,41 @@
 """Cross-platform build-script voor Uranium (PyInstaller).
 
 Bouwt een staand executable (één file, geen Python-installatie nodig):
-- Op Linux:     een ELF-binary  -> draai op Linux Mint / Ubuntu
-- Op Windows:   een .exe        -> draai op de Windows-laptop
+- Op Linux:   een ELF-binary  -> draai op Linux Mint / Ubuntu
+- Op Windows: een .exe        -> draai op de Windows-laptop
 
-Gebruik:
-    python build.py            # bouwt voor het huidige systeem
-    python build.py --linux    # forceer Linux-build
-    python build.py --windows  # forceer Windows-build
+Het is een échte desktop-app (tkinter, géén website): het executable opent
+GEEN terminal-venster (--windowed) en de app assembly zichzelf bij eerste start
+(Ollama + model) met het hexagon-laadscherm.
 
 Let op: PyInstaller bouwt PLATFORM-SPECIFIEK. Je moet op Windows bouwen voor
 een .exe, en op Linux bouwen voor een Linux-binary. Beide komen uit de
 zelfde code-base (app/).
 """
 import argparse
-import os
 import platform
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-ENTRY = ROOT / "run.py"
+ENTRY = ROOT / "uranium.py"
 
 
 def _pyinstaller_args(target: str) -> list:
-    """PyInstaller-argumenten voor één bundel met statische assets."""
-    static = ROOT / "app" / "static"
-    sep = ";" if target == "windows" else ":"
+    """PyInstaller-argumenten voor één bundel, zonder console-venster."""
     return [
         "--onefile",
         "--name", "Uranium",
         "--clean",
         "--noconfirm",
-        "--console",            # toon de console (startup-logs, status)
-        "--add-data", f"{static}{sep}app/static",
-        # Belangrijke deps expliciet meenemen
+        "--windowed",          # géén terminal-venster (.exe opent niet cmd)
         "--collect-submodules", "fastapi",
         "--hidden-import", "uvicorn.logging",
         "--hidden-import", "uvicorn.loops",
         "--hidden-import", "uvicorn.protocols",
         "--hidden-import", "uvicorn.lifespan",
+        "--hidden-import", "tkinter",
         str(ENTRY),
     ]
 
@@ -59,7 +54,7 @@ def main() -> None:
         sys.exit(1)
     target = "windows" if (args.windows or current == "windows") else "linux"
 
-    print(f"\n⚛️  Bouw Uranium voor {target}…")
+    print(f"\n⚛️  Bouw Uranium voor {target} (windowed, géén terminal)…")
     cmd = [sys.executable, "-m", "PyInstaller", *_pyinstaller_args(target)]
     print("   " + " ".join(cmd[:6]) + " …")
     code = subprocess.run(cmd, cwd=str(ROOT)).returncode

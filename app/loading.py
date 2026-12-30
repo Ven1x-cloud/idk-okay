@@ -1,16 +1,19 @@
-"""Laadscherm-status: de hexagon-vloeistof-logica.
+"""Laadscherm-status: orb + hexagon + stippen-logica.
 
-Beschrijft de toestand van het Uranium laadscherm. De vloeistof beweegt
-naar een hoek van de 6-hoek als de AI een tool gebruikt, naar het midden
-bij antwoorden, en naar het midden + error + trillen als er iets fout gaat.
-De laadbalk + statustekst lopen hierop sync.
+De semantiek van wat de AI doet, gebonden aan de animatie:
+- idle     -> stippen draaien zonder delay, hoek naar hoek in een cirkel
+- loading  -> stippen draaien met stagger-delay (meer ruimte aan het begin
+              van het rondje, minder aan het einde)
+- thinking -> alle stippen naar het midden
+- tool N   -> stippen naar hoek N
+- error    -> stippen naar midden + hexagon trilt + rood
+- ready    -> gereed
 
-Tools → hoek (1..6), zoals de gebruiker bepaalde:
-  tool 1 → hoek 1, tool 3 → hoek 3, …
+De GUI interpreteert deze toestand en teken de orb/hexagon/stippen.
 """
 import threading
 
-# Tool-naam → hoeknummer (1..6). Notify deelt hoek 1.
+# Tool-naam -> hoeknummer (1..6).
 TOOL_CORNER = {
     "mouse_move": 1,
     "mouse_click": 2,
@@ -21,72 +24,75 @@ TOOL_CORNER = {
     "notify": 1,
 }
 
-# Fase-namen (Nederlands, als de gebruiker ze ziet).
-PHASES = {
-    "boot": "Opstarten…",
-    "install": "Setting up for the first time",
-    "ollama": "Ollama installeren…",
-    "model": "Model downloaden…",
-    "ready": "Klaar",
-}
-
 _state = {
-    "phase": "boot",       # boot | install | ollama | model | ready
-    "message": PHASES["boot"],
-    "tool": 0,             # 0 = midden, 1..6 = hoek
+    "mode": "boot",       # boot | loading | idle | thinking | tool | error | ready
+    "tool": 0,            # 0 = midden, 1..6 = hoek
     "error": False,
     "error_msg": "",
-    "progress": 0,         # 0..100; 0 = indeterminate (shimmer)
+    "message": "Opstarten…",
+    "progress": 0,        # 0..100; 0 = indeterminate
     "busy": False,
 }
 _lock = threading.Lock()
 
 
-def _set(**kw) -> None:
+def _set(**kw):
     with _lock:
         _state.update(kw)
 
 
-def get() -> dict:
+def get():
     with _lock:
         return dict(_state)
 
 
-def set_phase(phase: str, message: str = "") -> None:
-    _set(phase=phase, message=message or PHASES.get(phase, phase),
-         error=False, error_msg="", busy=phase not in ("ready",))
+def set_mode(mode, message=""):
+    _set(mode=mode, message=message, error=False, error_msg="",
+         busy=mode not in ("ready", "idle"))
 
 
-def set_tool(tool_name: str) -> None:
-    """Vloeistof naar de hoek van deze tool (0 als onbekend → midden)."""
-    _set(tool=TOOL_CORNER.get(tool_name, 0), error=False, error_msg="")
+def set_loading(message="Laden…"):
+    _set(mode="loading", message=message, error=False, error_msg="", busy=True)
 
 
-def set_answering() -> None:
-    """Vloeistof naar het midden (de AI antwoordt)."""
-    _set(tool=0, error=False, error_msg="")
+def set_idle():
+    _set(mode="idle", tool=0, error=False, error_msg="", busy=False)
 
 
-def set_error(msg: str) -> None:
-    """Vloeistof naar midden + error + trillen + rood."""
-    _set(tool=0, error=True, error_msg=str(msg)[:160], busy=False)
+def set_thinking(message="De AI denkt…"):
+    _set(mode="thinking", tool=0, error=False, error_msg="", message=message,
+         busy=True)
 
 
-def set_progress(p: int) -> None:
+def set_tool(tool_name):
+    _set(mode="tool", tool=TOOL_CORNER.get(tool_name, 0), error=False,
+         error_msg="", busy=True)
+
+
+def set_answering():
+    _set(mode="thinking", tool=0, error=False, error_msg="",
+         message="De AI antwoordt…", busy=True)
+
+
+def set_error(msg):
+    _set(mode="error", tool=0, error=True, error_msg=str(msg)[:160], busy=False)
+
+
+def set_progress(p):
     _set(progress=max(0, min(100, int(p))))
 
 
-def set_ready() -> None:
-    _set(phase="ready", message=PHASES["ready"], tool=0, error=False,
-         error_msg="", progress=100, busy=False)
+def set_ready(message="Klaar"):
+    _set(mode="ready", tool=0, error=False, error_msg="",
+         message=message, progress=100, busy=False)
 
 
-def reset() -> None:
+def reset():
     with _lock:
-        _state.update({"phase": "boot", "message": PHASES["boot"], "tool": 0,
-                       "error": False, "error_msg": "", "progress": 0,
+        _state.update({"mode": "boot", "tool": 0, "error": False,
+                       "error_msg": "", "message": "Opstarten…", "progress": 0,
                        "busy": False})
 
 
-def is_ready() -> bool:
-    return get()["phase"] == "ready"
+def is_ready():
+    return get()["mode"] == "ready"
