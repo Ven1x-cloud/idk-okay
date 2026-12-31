@@ -142,14 +142,18 @@ class Orb:
             lit = max(0.0, -0.55 * x0 - 0.5 * y0 + 0.67 * z0)
             litc = min(1.0, lit)
             gr = 1 - min(1.0, max(0.0, depth) * 1.3)
-            col = (YELLOW[0] * litc + GREEN[0] * gr * 0.4,
-                   YELLOW[1] * litc + GREEN[1] * gr * 0.4,
-                   YELLOW[2] * litc + GREEN[2] * gr * 0.4)
+            # Klem kanalen op [0,255] — anders kan %02x meer dan 2 hex-cijfers
+            # produceeren (bijv. 299 → "12b"), wat een ongeldige kleur geeft.
+            def _ch(v):
+                return max(0, min(255, int(v)))
+            col = (_ch(YELLOW[0] * litc + GREEN[0] * gr * 0.4),
+                   _ch(YELLOW[1] * litc + GREEN[1] * gr * 0.4),
+                   _ch(YELLOW[2] * litc + GREEN[2] * gr * 0.4))
             alpha = (0.05 + 0.75 * (litc ** 1.4) * (1 - 0.65 * morph)
                      + 0.35 * depth * depth) * (0.55 + 0.45 * bright)
             alpha = max(0.0, min(1.0, alpha))
             r = 1.6 + 2.4 * depth
-            rgba = "#%02x%02x%02x" % (int(col[0]), int(col[1]), int(col[2]))
+            rgba = "#%02x%02x%02x" % col
             # tkinter ondersteund geen alpha op canvas;gebruik heldere tint.
             cv.create_oval(px - r, py - r, px + r, py + r,
                            fill=rgba, outline="", tags="orb_all")
