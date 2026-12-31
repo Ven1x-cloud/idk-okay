@@ -2,54 +2,51 @@
 # ==================================================================
 #  Uranium — launcher (Linux)
 #
-#  De app regelt alles zelf bij eerste start:
-#    - maak een virtuele omgeving (.venv)
-#    - installeer de afhankelijkheden
-#    - haal Ollama + model op
-#    - maak een bureaublad-shortcut met icoon
-#    - start de tkinter-GUI
+#  Haalt ZELF de juiste branch van GitHub op (via Git), dan start de app.
+#  De app regelt verder alles: venv, afhankelijkheden, Ollama, model,
+#  bureaublad-icoon/shortcut, en start dan de tkinter-GUI.
 #
-#  Je hoeft alleen Python 3.11+ te hebben. Draai dit script — het zoekt
-#  zelf de repo-root en start de app.
+#  Je hoeft alleen Python 3.11+ en Git te hebben. Draai dit script —
+#  het klont de juiste branch en start de app.
 #
-#  Argumenten (optioneel):
-#    ./build.sh [repo-pad]
+#  Argumenten (allemaal optioneel):
+#    ./build.sh [branch] [repo-url] [werkmap]
 #    voorbeeld:  ./build.sh
-#                ./build.sh ~/Downloads/idk-okay
+#                ./build.sh arena/4bf0ae79-idk-okay
 # ==================================================================
 set -u
 
-# --- Zoek de repo-root (waar uranium.py in zit) ---
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="${1:-}"
+# --- Configuratie (defaults, overridbaar via argumenten) ---
+BRANCH="${1:-arena/4bf0ae79-idk-okay}"
+REPO_URL="${2:-https://github.com/Ven1x-cloud/idk-okay.git}"
+WORK="${3:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/uranium-build}"
 
-if [ -z "$ROOT" ]; then
-    # Zoek omhoog naar uranium.py (max 10 niveaus)
-    D="$SCRIPT_DIR"
-    for _ in $(seq 1 10); do
-        if [ -f "$D/uranium.py" ]; then
-            ROOT="$D"
-            break
-        fi
-        D="$(dirname "$D")"
-        [ "$D" = "/" ] && break
-    done
+echo
+echo "  ÔÜø´©Å  Uranium — starten"
+echo "  --------------------------------------------------"
+echo "  Repo:     $REPO_URL"
+echo "  Branch:   $BRANCH"
+echo "  Werkmap:  $WORK"
+echo
+
+# --- 1. Git controle ---
+if ! command -v git >/dev/null 2>&1; then
+    echo "  [fout] Git niet gevonden. Installeer Git."
+    exit 1
 fi
 
-if [ -z "$ROOT" ] || [ ! -f "$ROOT/uranium.py" ]; then
-    echo
-    echo "  [fout] Kon de repo-root niet vinden (uranium.py missing)."
-    echo "         Geef het pad als argument:  ./build.sh <repo-pad>"
-    echo "         voorbeeld:  ./build.sh ~/Downloads/idk-okay"
-    echo
-    read -r -p "Repo-pad: " ROOT
-    if [ ! -f "$ROOT/uranium.py" ]; then
-        echo "  [fout] Geen geldig repo-pad."
-        exit 1
-    fi
+# --- 2. Clone of update de juiste branch ---
+if [ -d "$WORK/.git" ]; then
+    echo "  [1/3] Repo aanwezig — updaten van GitHub..."
+    git -C "$WORK" fetch origin "$BRANCH"
+    git -C "$WORK" checkout "$BRANCH" 2>/dev/null || git -C "$WORK" checkout -b "$BRANCH" "origin/$BRANCH"
+    git -C "$WORK" pull origin "$BRANCH"
+else
+    echo "  [1/3] Clone de juiste branch van GitHub..."
+    git clone --branch "$BRANCH" "$REPO_URL" "$WORK"
 fi
 
-# --- Python controle ---
+# --- 3. Python controle ---
 PY=""
 for c in python3 python; do
     if command -v "$c" >/dev/null 2>&1; then PY="$c"; break; fi
@@ -59,17 +56,12 @@ if [ -z "$PY" ]; then
     exit 1
 fi
 
-echo
-echo "  ÔÜø´©Å  Uranium — starten"
-echo "  --------------------------------------------------"
-echo "  Repo:  $ROOT"
-echo
-echo "  De app zet zichzelf op (venv + afhankelijkheden + Ollama) en"
-echo "  start dan de GUI. Eerste start kan even duren."
+echo "  [2/3] App starten — regelt zelf de omgeving (venv + Ollama)..."
+echo "  [3/3] Eerste start kan even duren. Een icoontje verschijnt op het bureaublad."
 echo
 
-# --- Start de app (bootstrap regelt de rest) ---
-cd "$ROOT" || exit 1
+# --- 4. Start de app (bootstrap regelt venv + deps + Ollama + shortcut) ---
+cd "$WORK" || exit 1
 "$PY" uranium.py
 
 echo
