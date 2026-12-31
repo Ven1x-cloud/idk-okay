@@ -29,8 +29,8 @@ def _hex_corners(cx, cy, r):
 
 class HexDots:
     def __init__(self, canvas, cx=0, cy=0, r=70, n_dots=6,
-                 dot_color="#ffd24a", line_color="#6b717c",
-                 point_color="#9aa78c", error_color="#ff5c7a"):
+                 dot_color="#ffd24a", line_color="#7d8694",
+                 point_color="#b8c0cc", error_color="#ff5c7a"):
         self.canvas = canvas
         self.cx = cx
         self.cy = cy
@@ -126,7 +126,7 @@ class HexDots:
                            width=2, tags="hex_all")
         # Hoek-punten
         for (x, y) in corners:
-            cv.create_oval(x - 3, y - 3, x + 3, y + 3,
+            cv.create_oval(x - 4, y - 4, x + 4, y + 4,
                            fill=self.point_color, outline="", tags="hex_all")
         # Stippen
         dot_r = 7

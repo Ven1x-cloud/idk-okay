@@ -33,6 +33,12 @@ TXT = "#eef3e4"
 DIM = "#9aa78c"
 LINE = "#2a3220"
 
+# Stijling voor access-switches: (bg, fg) per status
+SW_STYLE = {"uit":   ("#2a2e28", "#7a8278"),
+            "vraag": ("#4a3a1a", "#ffb454"),
+            "aan":   ("#1d3a22", "#6fdc8c")}
+SW_ORDER = ["uit", "vraag", "aan"]
+
 
 def _rgb(h):
     h = h.lstrip("#")
@@ -240,16 +246,18 @@ class App:
 
     def _build_home_pane(self, parent):
         pane = tk.Frame(parent, bg=BG)
-        # orb + status
+        # orb + hexagon + status
         top = tk.Frame(pane, bg=BG)
         top.pack(side=tk.TOP, fill=tk.X, padx=16, pady=(12, 4))
-        orb_wrap = tk.Frame(top, bg=BG, width=120, height=120)
+        orb_wrap = tk.Frame(top, bg=BG, width=180, height=180)
         orb_wrap.pack(side=tk.LEFT)
         orb_wrap.pack_propagate(False)
-        self.orb_canvas = tk.Canvas(orb_wrap, width=120, height=120,
+        self.orb_canvas = tk.Canvas(orb_wrap, width=180, height=180,
                                     bg=BG, highlightthickness=0)
         self.orb_canvas.pack()
-        self.orb = Orb(self.orb_canvas, size=120, cx=60, cy=60)
+        # Logo: orb (bolletje) + hexagon (hoekpunten + grijze lijnen) eromheen
+        self.orb = Orb(self.orb_canvas, size=120, cx=90, cy=90)
+        self.hex = HexDots(self.orb_canvas, cx=90, cy=90, r=80, n_dots=6)
         self.orb_lbl = tk.Label(orb_wrap, text="uranium · idle", bg=BG,
                                 fg=DIM, font=("Segoe UI", 9))
         self.orb_lbl.pack(side=tk.BOTTOM, fill=tk.X)
@@ -370,16 +378,34 @@ class App:
                 ("bestanden", "Access to files"), ("shell", "Access to shell"),
                 ("internet", "Access to internet"), ("apps", "Access to apps")]
         self.switch_vars = {}
+        self.switch_btns = {}
+
         for cap, label in CAPS:
             row = tk.Frame(self.switches_box, bg=PANEL)
             row.pack(fill=tk.X, pady=3)
-            tk.Label(row, text=label, bg=PANEL, fg=TXT, width=22, anchor="w").pack(side=tk.LEFT)
+            tk.Label(row, text=label, bg=PANEL, fg=TXT, width=22,
+                     anchor="w").pack(side=tk.LEFT)
             var = tk.StringVar(value=settings["switches"].get(cap, "uit"))
             self.switch_vars[cap] = var
-            cb = ttk.Combobox(row, textvariable=var, values=["uit", "vraag", "aan"],
-                              width=7, state="readonly")
-            cb.pack(side=tk.RIGHT)
-            cb.bind("<<ComboboxSelected>>", lambda e, c=cap: self._save_setting("switches", {c: var.get()}))
+
+            def _style(btn, state):
+                bg, fg = SW_STYLE[state]
+                btn.configure(text=state, bg=bg, fg=fg,
+                              activebackground=bg, padx=10, pady=3)
+
+            def _toggle(c=cap, v=var, btn=None):
+                cur = v.get()
+                nxt = SW_ORDER[(SW_ORDER.index(cur) + 1) % len(SW_ORDER)]
+                v.set(nxt)
+                self._save_setting("switches", {c: nxt})
+                if btn is not None:
+                    _style(btn, nxt)
+
+            btn = tk.Button(row, relief=tk.FLAT, font=("Segoe UI", 10, "bold"))
+            btn.pack(side=tk.RIGHT)
+            self.switch_btns[cap] = btn
+            btn.configure(command=lambda b=btn: _toggle(btn=b))
+            _style(btn, var.get())
         # Grants
         tk.Label(right, text="ACTIEVE TOESTEMMINGEN", bg=PANEL, fg=DIM,
                  font=("Segoe UI", 9)).pack(anchor="w", padx=14, pady=(14, 4))
@@ -415,6 +441,9 @@ class App:
         if getattr(self, "orb", None):
             self.orb.step(dt)
             self.orb.draw()
+        if getattr(self, "hex", None):
+            self.hex.step(dt)
+            self.hex.draw()
         self._update_splash()
         self.root.after(33, self._anim_loop)
 
@@ -476,6 +505,13 @@ class App:
     def _set_mood(self, mood):
         if getattr(self, "orb", None):
             self.orb.set_mood(mood)
+        # Hexagon mee laten reageren op de AI-status
+        if getattr(self, "hex", None):
+            hmode = {"idle": "idle", "thinking": "thinking",
+                     "acting": "tool", "speaking": "idle",
+                     "error": "error"}.get(mood, "idle")
+            htool = 1 if mood == "acting" else 0
+            self.hex.set_state(hmode, htool, mood == "error")
         if getattr(self, "orb_lbl", None):
             self.orb_lbl.config(text="uranium · " + (mood or "idle"))
         txt = {"idle": "wacht op een opdracht", "thinking": "denkt…",
@@ -540,7 +576,13 @@ class App:
         if not getattr(self, "switch_vars", None):
             return
         for cap, var in self.switch_vars.items():
-            var.set(settings["switches"].get(cap, "uit"))
+            state = settings["switches"].get(cap, "uit")
+            var.set(state)
+            btn = getattr(self, "switch_btns", {}).get(cap)
+            if btn is not None:
+                bg, fg = SW_STYLE[state]
+                btn.configure(text=state, bg=bg, fg=fg,
+                              activebackground=bg, padx=10, pady=3)
 
     def _render_grants(self):
         if not getattr(self, "grants_box", None):

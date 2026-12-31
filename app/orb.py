@@ -113,8 +113,32 @@ class Orb:
         cx, cy = self.cx, self.cy
         yaw = self.t * spin * 0.5
         pitch = math.sin(self.t * 0.3) * 0.35 + 0.3
-        cv.addtag_overlapping = None  # no-op
-        # Deeltjes
+
+        def _ch(v):
+            return max(0, min(255, int(v)))
+
+        def _hex(r, g, b):
+            return "#%02x%02x%02x" % (_ch(r), _ch(g), _ch(b))
+
+        # --- 1. GLOEI-KERN (altijd visueel, pulsing) ---
+        pulse_a = 0.5 + 0.5 * math.sin(self.t * 2.0)
+        glow_r = R * (1.0 + 0.06 * pulse_a)
+        # concentrische circles van donker → licht = glow-effect (tkinter heeft
+        # geen alpha, dus omgaan met lagen)
+        for i in range(6, 0, -1):
+            f = i / 6.0
+            rr = glow_r * f
+            col = (YELLOW[0] * (1 - f) + 15 * f,
+                   YELLOW[1] * (1 - f) + 10 * f,
+                   YELLOW[2] * (1 - f) + 20 * f)
+            cv.create_oval(cx - rr, cy - rr, cx + rr, cy + rr,
+                           fill=_hex(*col), outline="", tags="orb_all")
+        # Heldere kern
+        core_r = R * 0.34 * (0.85 + 0.15 * pulse_a) * (0.6 + 0.4 * core)
+        cv.create_oval(cx - core_r, cy - core_r, cx + core_r, cy + core_r,
+                       fill=_hex(255, 235, 170), outline="", tags="orb_all")
+
+        # --- 2. Deeltjes (met gloei-halo) ---
         pts = []
         for (x, y, z, rnd) in self.parts:
             w = morph * (0.85 + 0.3 * rnd)
@@ -137,40 +161,38 @@ class Orb:
             px = cx + x1 * R * (0.55 + 0.45 * depth)
             py = cy + y2 * R * (0.55 + 0.45 * depth) * 0.9
             pts.append((px, py, depth, rnd, (x, y, z)))
-        # Teken deeltjes (lichter-composite als schaduw via kleur)
+
         for (px, py, depth, rnd, (x0, y0, z0)) in pts:
             lit = max(0.0, -0.55 * x0 - 0.5 * y0 + 0.67 * z0)
             litc = min(1.0, lit)
             gr = 1 - min(1.0, max(0.0, depth) * 1.3)
-            # Klem kanalen op [0,255] — anders kan %02x meer dan 2 hex-cijfers
-            # produceeren (bijv. 299 → "12b"), wat een ongeldige kleur geeft.
-            def _ch(v):
-                return max(0, min(255, int(v)))
-            col = (_ch(YELLOW[0] * litc + GREEN[0] * gr * 0.4),
-                   _ch(YELLOW[1] * litc + GREEN[1] * gr * 0.4),
-                   _ch(YELLOW[2] * litc + GREEN[2] * gr * 0.4))
+            col = (YELLOW[0] * litc + GREEN[0] * gr * 0.4,
+                   YELLOW[1] * litc + GREEN[1] * gr * 0.4,
+                   YELLOW[2] * litc + GREEN[2] * gr * 0.4)
             alpha = (0.05 + 0.75 * (litc ** 1.4) * (1 - 0.65 * morph)
                      + 0.35 * depth * depth) * (0.55 + 0.45 * bright)
             alpha = max(0.0, min(1.0, alpha))
-            r = 1.6 + 2.4 * depth
-            rgba = "#%02x%02x%02x" % col
-            # tkinter ondersteund geen alpha op canvas;gebruik heldere tint.
+            r = 2.2 + 3.2 * depth  # iets groter dan voorheen
+            # Gloei-halo (grote donker cirkel) + heldere stip
+            halo_r = r * 2.6
+            halo_col = (col[0] * 0.3, col[1] * 0.3, col[2] * 0.3)
+            cv.create_oval(px - halo_r, py - halo_r, px + halo_r, py + halo_r,
+                           fill=_hex(*halo_col), outline="", tags="orb_all")
             cv.create_oval(px - r, py - r, px + r, py + r,
-                           fill=rgba, outline="", tags="orb_all")
-        # Rings
+                           fill=_hex(*col), outline="", tags="orb_all")
+
+        # --- 3. Rings / ripple / glitch ---
         if ring > 0.01:
             cv.create_oval(cx - R * 1.05, cy - R * 0.3, cx + R * 1.05,
-                           cy + R * 0.3, outline="#6fdc8c", width=1,
+                           cy + R * 0.3, outline=_hex(*GREEN), width=1,
                            tags="orb_all")
-        # Ripple
         if ripple > 0.01 and self.state_age < 1.5:
             fr = self.state_age / 1.5
             cv.create_oval(cx - R * (0.4 + fr * 0.8), cy - R * (0.4 + fr * 0.8),
                            cx + R * (0.4 + fr * 0.8), cy + R * (0.4 + fr * 0.8),
-                           outline="#ffd24a", width=2, tags="orb_all")
-        # Glitch
+                           outline=_hex(*YELLOW), width=2, tags="orb_all")
         if glitch > 0.01:
             for _ in range(4):
                 yy = cy + (hash(_) % 100 - 50) * R / 50
                 cv.create_line(cx - R, yy, cx + R, yy + 4,
-                               fill="#ff5a70", tags="orb_all")
+                               fill=_hex(255, 90, 112), tags="orb_all")
