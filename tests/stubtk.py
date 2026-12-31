@@ -23,6 +23,20 @@ class _Widget:
     def bind(self, ev, fn): self.kw.setdefault("_binds", {})[ev] = fn
     def set(self, *a, **k): pass
     def title(self, t): self.kw["_title"] = t
+    def update_idletasks(self): pass
+    def _find_root(self):
+        m = self.master
+        while m is not None:
+            if isinstance(m, _Root):
+                return m
+            m = getattr(m, "master", None)
+        return None
+    def after(self, delay, fn, *a):
+        root = self._find_root()
+        if root is not None and hasattr(root, "_after"):
+            root._after.append((delay, fn, a))
+            return len(root._after)
+        return 0
     def winfo_children(self): return list(self._children)
     def winfo_width(self): return 1280
     def winfo_height(self): return 820
@@ -41,7 +55,9 @@ class _Frame(_Widget):
     pass
 
 class _Label(_Widget):
-    pass
+    def bbox(self):
+        text = self.kw.get("text", "") or ""
+        return (0, 0, len(text) * 8, 18)
 
 class _Button(_Widget):
     pass
@@ -61,19 +77,28 @@ class _Entry(_Widget):
 class _Text(_Widget):
     def __init__(self, master=None, **kw):
         super().__init__(master, **kw)
-        self._content = ""
+        self._segments = []  # lijst van (text, tag)
         self._tags = {}
     def insert(self, idx, val, tag=None):
-        self._content += str(val)
+        self._segments.append((str(val), tag))
         if tag: self._tags.setdefault(tag, True)
+    def _flatten(self):
+        return "".join(s for s, _ in self._segments)
     def delete(self, a, b=None):
         if b is None or b == "end":
-            self._content = ""
+            self._segments = []
         else:
-            self._content = self._content[:int(a)] + self._content[int(b):]
+            # "hint.first"/"hint.last" of numeriek — vereenvoudig: alles verwijderen
+            self._segments = []
     def see(self, idx): pass
     def tag_configure(self, tag, **kw): self._tags[tag] = kw
-    def get(self, a=None, b=None): return self._content
+    def tag_ranges(self, tag):
+        # Bepaal of de tag daadwerkelijk gebruikt is in content
+        for s, t in self._segments:
+            if t == tag:
+                return [("1.0", "end")]
+        return []
+    def get(self, a=None, b=None): return self._flatten()
     def yview(self, *a): return (0.0, 1.0)
 
 class _Canvas(_Widget):
@@ -85,6 +110,7 @@ class _Canvas(_Widget):
     create_oval = create_rectangle
     create_line = create_rectangle
     create_text = create_rectangle
+    def create_polygon(self, *a, **kw): i = self._next; self._next += 1; self._items[i] = ("poly", a, kw); return i
     def delete(self, i): self._items.pop(i, None)
 
 class _Toplevel(_Widget):

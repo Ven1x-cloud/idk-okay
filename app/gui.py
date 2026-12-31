@@ -20,6 +20,7 @@ from .bridge import Bridge
 from .config import MOCK, settings, update_settings
 from .hexdots import HexDots
 from .orb import Orb
+from .widgets import RoundedButton
 
 ACCENT = "#ffd24a"
 ACCENT2 = "#2f8f4e"
@@ -198,11 +199,10 @@ class App:
                                    fg=TXT, font=("Segoe UI", 10))
         self.prov_badge.pack(side=tk.LEFT, padx=6)
         tk.Label(self.header, text="", bg=PANEL).pack(side=tk.LEFT, fill=tk.X, expand=True)
-        self.panic_btn = tk.Button(self.header, text="Paniek",
-                                   bg="#3a1a22", fg="#ff8fa3",
-                                   activebackground="#551d2d",
-                                   relief=tk.FLAT, padx=12, pady=4,
-                                   font=("Segoe UI", 11), command=self._toggle_panic)
+        self.panic_btn = RoundedButton(self.header, "Paniek", "#3a1a22",
+                                       "#ff8fa3", "#551d2d", radius=8,
+                                       padx=14, pady=5, font=("Segoe UI", 11),
+                                       command=self._toggle_panic)
         self.panic_btn.pack(side=tk.RIGHT, padx=10, pady=6)
 
         # body: left | center | right
@@ -223,10 +223,10 @@ class App:
         self.tabs_frame.pack(fill=tk.X, padx=8)
         self.tab_buttons = {}
         for name, ico in [("Home", "🏠"), ("Settings", "⚙️"), ("Logs", "📋")]:
-            b = tk.Button(self.tabs_frame, text=f"{ico} {name}", bg=PANEL,
-                          fg=DIM, activebackground=PANEL2, activeforeground=TXT,
-                          relief=tk.FLAT, padx=10, pady=7,
-                          command=lambda n=name: self._set_tab(n))
+            b = RoundedButton(self.tabs_frame, f"{ico} {name}", PANEL,
+                              DIM, PANEL2, radius=8, padx=10, pady=6,
+                              font=("Segoe UI", 11),
+                              command=lambda n=name: self._set_tab(n))
             b.pack(fill=tk.X, pady=2)
             self.tab_buttons[name] = b
         self._set_tab("Home")
@@ -275,9 +275,9 @@ class App:
         chat_head.pack(side=tk.TOP, fill=tk.X, padx=16, pady=(8, 2))
         tk.Label(chat_head, text="CHAT", bg=BG, fg=DIM,
                  font=("Segoe UI", 10)).pack(side=tk.LEFT)
-        tk.Button(chat_head, text="Wis geschiedenis", bg=PANEL2, fg=TXT,
-                  activebackground=PANEL, relief=tk.FLAT, padx=8,
-                  command=self._clear_history).pack(side=tk.RIGHT, padx=4)
+        RoundedButton(chat_head, "Wis geschiedenis", PANEL2, TXT, PANEL,
+                      radius=8, padx=10, pady=4, font=("Segoe UI", 10),
+                      command=self._clear_history).pack(side=tk.RIGHT, padx=4)
         # chat
         self.chat = tk.Text(pane, bg=BG, fg=TXT, height=12, wrap=tk.WORD,
                             font=("Segoe UI", 12), relief=tk.FLAT,
@@ -285,9 +285,9 @@ class App:
         self.chat.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=16, pady=4)
         self.chat.configure(state=tk.DISABLED)
         for tag, col in [("user", ACCENT), ("ai", PANEL2), ("sys", DIM),
-                         ("err", BAD), ("action", DIM)]:
+                         ("err", BAD), ("action", DIM), ("hint", "#5a6355")]:
             self.chat.tag_configure(tag, foreground=col,
-                                    font=("Segoe UI", 12) if tag not in ("sys", "action") else ("Segoe UI", 10))
+                                    font=("Segoe UI", 12) if tag not in ("sys", "action", "hint") else ("Segoe UI", 10))
         # input bar
         inbar = tk.Frame(pane, bg=PANEL)
         inbar.pack(side=tk.BOTTOM, fill=tk.X)
@@ -296,10 +296,10 @@ class App:
                                   font=("Segoe UI", 12))
         self.msg_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 6), pady=10)
         self.msg_entry.bind("<Return>", lambda e: self._send())
-        self.send_btn = tk.Button(inbar, text="Verstuur", bg=ACCENT, fg="#111",
-                                  activebackground=ACCENT, relief=tk.FLAT,
-                                  padx=14, pady=6, font=("Segoe UI", 11),
-                                  command=self._send)
+        self.send_btn = RoundedButton(inbar, "Verstuur", ACCENT, "#111",
+                                      "#e6c042", radius=10, padx=16, pady=6,
+                                      font=("Segoe UI", 11, "bold"),
+                                      command=self._send)
         self.send_btn.pack(side=tk.RIGHT, padx=10, pady=8)
         return pane
 
@@ -332,8 +332,12 @@ class App:
         self.model_entry = tk.Entry(text, width=16)
         self.model_entry.insert(0, settings.get("model", "qwen3.5:4b"))
         self.model_entry.pack(side=tk.LEFT)
-        tk.Button(text, text="Model opslaan", command=lambda: self._save_setting("model", self.model_entry.get())).pack(side=tk.LEFT, padx=4)
-        tk.Button(text, text="Test Ollama", command=self._test_ollama).pack(side=tk.LEFT, padx=4)
+        RoundedButton(text, "Model opslaan", PANEL2, TXT, PANEL,
+                      radius=8, padx=10, pady=3, font=("Segoe UI", 9),
+                      command=lambda: self._save_setting("model", self.model_entry.get())).pack(side=tk.LEFT, padx=4)
+        RoundedButton(text, "Test Ollama", PANEL2, TXT, PANEL,
+                      radius=8, padx=10, pady=3, font=("Segoe UI", 9),
+                      command=self._test_ollama).pack(side=tk.LEFT, padx=4)
         self.ollama_test = tk.Label(text, text="", fg=DIM)
         self.ollama_test.pack(side=tk.LEFT, padx=4)
 
@@ -344,7 +348,9 @@ class App:
         self.ram_fill = self.ram_bar.create_rectangle(0, 0, 1, 14, fill=OK, outline="")
         self.ram_txt = tk.Label(text, text="laden…", fg=DIM)
         self.ram_txt.pack(side=tk.LEFT, pady=4)
-        tk.Button(text, text="Ververs", command=self._refresh_system).pack(side=tk.LEFT, pady=4)
+        RoundedButton(text, "Ververs", PANEL2, TXT, PANEL,
+                      radius=8, padx=10, pady=3, font=("Segoe UI", 9),
+                      command=self._refresh_system).pack(side=tk.LEFT, pady=4)
         self.procs_box = tk.Frame(text)
         self.procs_box.pack(side=tk.LEFT, pady=4)
         return pane
@@ -364,10 +370,11 @@ class App:
         right.pack(side=tk.RIGHT, fill=tk.Y)
         right.pack_propagate(False)
         # Overclock
-        self.overclock_btn = tk.Button(right, text="⚡ Overclock", bg="#2f333b",
-                                       fg="#6b717c", relief=tk.FLAT, pady=10,
-                                       font=("Segoe UI", 12, "bold"),
-                                       command=self._toggle_overclock)
+        self.overclock_btn = RoundedButton(right, "⚡ Overclock", "#2f333b",
+                                           "#6b717c", "#3a4048", radius=10,
+                                           padx=14, pady=10,
+                                           font=("Segoe UI", 12, "bold"),
+                                           command=self._toggle_overclock)
         self.overclock_btn.pack(fill=tk.X, padx=14, pady=(14, 12))
         # Switches
         tk.Label(right, text="ACCESS", bg=PANEL, fg=DIM,
@@ -390,8 +397,7 @@ class App:
 
             def _style(btn, state):
                 bg, fg = SW_STYLE[state]
-                btn.configure(text=state, bg=bg, fg=fg,
-                              activebackground=bg, padx=10, pady=3)
+                btn.configure(text=state, bg=bg, fg=fg)
 
             def _toggle(c=cap, v=var, btn=None):
                 cur = v.get()
@@ -401,7 +407,10 @@ class App:
                 if btn is not None:
                     _style(btn, nxt)
 
-            btn = tk.Button(row, relief=tk.FLAT, font=("Segoe UI", 10, "bold"))
+            btn = RoundedButton(row, var.get(), SW_STYLE[var.get()][0],
+                                SW_STYLE[var.get()][1],
+                                SW_STYLE[var.get()][0], radius=12,
+                                padx=12, pady=4, font=("Segoe UI", 10, "bold"))
             btn.pack(side=tk.RIGHT)
             self.switch_btns[cap] = btn
             btn.configure(command=lambda b=btn: _toggle(btn=b))
@@ -495,9 +504,7 @@ class App:
         elif t == "audit":
             self._add_log(ev["entry"])
         elif t == "history_cleared":
-            self.chat.configure(state=tk.NORMAL)
-            self.chat.delete("1.0", tk.END)
-            self.chat.configure(state=tk.DISABLED)
+            self._set_chat_hint()
 
     # ------------------------------------------------------------------
     # mood / status
@@ -521,6 +528,25 @@ class App:
                "error": BAD}.get(mood, ACCENT)
         if getattr(self, "status_now", None):
             self.status_now.config(text=txt, fg=col)
+        # Header-status mee-updaten (dot + tekst)
+        self._set_header_status(mood)
+
+    def _set_header_status(self, mood):
+        """Header-statustekst + kleur-dot afhankelijk van mood/connection."""
+        if not getattr(self, "status_txt", None):
+            return
+        if mood == "error":
+            txt, col = "fout", BAD
+        elif mood == "thinking":
+            txt, col = "denkt…", WARN
+        elif mood in ("acting", "speaking"):
+            txt, col = "actief", OK
+        else:
+            txt, col = "verbonden", OK
+        self.status_txt.config(text=txt, fg=col)
+        if getattr(self, "status_dot", None):
+            self.status_dot.delete("dot")
+            self.status_dot.create_oval(1, 1, 9, 9, fill=col, tags="dot")
 
     # ------------------------------------------------------------------
     # chat
@@ -529,8 +555,23 @@ class App:
         if not getattr(self, "chat", None):
             return
         self.chat.configure(state=tk.NORMAL)
+        # Verwijder de leeg-hint als er bericht komt
+        if self.chat.tag_ranges("hint"):
+            self.chat.delete("hint.first", "hint.last")
         self.chat.insert(tk.END, (text or "") + "\n\n", cls)
         self.chat.see(tk.END)
+        self.chat.configure(state=tk.DISABLED)
+
+    def _set_chat_hint(self):
+        """Toon een dim hint als de chat leeg is."""
+        if not getattr(self, "chat", None):
+            return
+        self.chat.configure(state=tk.NORMAL)
+        self.chat.delete("1.0", tk.END)
+        self.chat.insert(tk.END,
+                         "Geef een opdracht aan de AI — bijvoorbeeld "
+                         "'open nota's' of 'teken een vierkantje'.\n",
+                         "hint")
         self.chat.configure(state=tk.DISABLED)
 
     def _add_log(self, entry):
@@ -556,10 +597,12 @@ class App:
         row = tk.Frame(dlg, bg=BG)
         row.pack(pady=6)
         for label, secs in [("1 min", 60), ("5 min", 300), ("15 min", 900)]:
-            tk.Button(row, text=label, bg=ACCENT, fg="#111", relief=tk.FLAT,
-                      padx=10, command=lambda s=secs: self._answer_approval(ev["id"], True, s)).pack(side=tk.LEFT, padx=4)
-        tk.Button(row, text="Weiger", bg="#3a1a22", fg="#ff8fa3", relief=tk.FLAT,
-                  padx=10, command=lambda: self._answer_approval(ev["id"], False, 60)).pack(side=tk.LEFT, padx=4)
+            RoundedButton(row, label, ACCENT, "#111", "#e6c042", radius=10,
+                          padx=10, pady=4, font=("Segoe UI", 10, "bold"),
+                          command=lambda s=secs: self._answer_approval(ev["id"], True, s)).pack(side=tk.LEFT, padx=4)
+        RoundedButton(row, "Weiger", "#3a1a22", "#ff8fa3", "#551d2d", radius=10,
+                      padx=10, pady=4, font=("Segoe UI", 10, "bold"),
+                      command=lambda: self._answer_approval(ev["id"], False, 60)).pack(side=tk.LEFT, padx=4)
         dlg.bind("<Destroy>", lambda e: setattr(self, "_pending_card", None))
 
     def _answer_approval(self, pid, ok, seconds):
@@ -581,8 +624,7 @@ class App:
             btn = getattr(self, "switch_btns", {}).get(cap)
             if btn is not None:
                 bg, fg = SW_STYLE[state]
-                btn.configure(text=state, bg=bg, fg=fg,
-                              activebackground=bg, padx=10, pady=3)
+                btn.configure(text=state, bg=bg, fg=fg)
 
     def _render_grants(self):
         if not getattr(self, "grants_box", None):
@@ -600,8 +642,9 @@ class App:
             lbl = tk.Label(row, text="…", bg=PANEL, fg=DIM)
             lbl.pack(side=tk.LEFT)
             lbl._cap = cap
-            tk.Button(row, text="×", bg=PANEL, fg=BAD, relief=tk.FLAT,
-                      command=lambda c=cap: self._revoke(c)).pack(side=tk.RIGHT)
+            RoundedButton(row, "×", PANEL, BAD, PANEL2, radius=8,
+                          padx=10, pady=3, font=("Segoe UI", 12),
+                          command=lambda c=cap: self._revoke(c)).pack(side=tk.RIGHT)
         if not self.grants:
             tk.Label(self.grants_box, text="Geen actieve toestemmingen.",
                      bg=PANEL, fg=DIM).pack(pady=4)
@@ -697,8 +740,9 @@ class App:
                     row.pack(fill=tk.X)
                     tk.Label(row, text=str(p.info["name"] or "?"), width=18, anchor="w").pack(side=tk.LEFT)
                     tk.Label(row, text=f"{rss:.0f} MB", fg=DIM).pack(side=tk.LEFT)
-                    tk.Button(row, text="×", bg=PANEL, fg=BAD, relief=tk.FLAT,
-                              command=lambda pid=p.info["pid"]: self._kill_proc(pid)).pack(side=tk.LEFT)
+                    RoundedButton(row, "×", PANEL, BAD, PANEL2, radius=8,
+                                  padx=10, pady=3, font=("Segoe UI", 12),
+                                  command=lambda pid=p.info["pid"]: self._kill_proc(pid)).pack(side=tk.LEFT)
                 except Exception:
                     pass
         except Exception:
@@ -731,13 +775,14 @@ class App:
     def _clear_history(self):
         from . import history as history_mod
         history_mod.clear()
-        self.chat.configure(state=tk.NORMAL)
-        self.chat.delete("1.0", tk.END)
-        self.chat.configure(state=tk.DISABLED)
+        self._set_chat_hint()
 
     def _load_history(self):
         from . import history as history_mod
-        for m in history_mod.load():
+        msgs = history_mod.load()
+        if not msgs:
+            self._set_chat_hint()
+        for m in msgs:
             self._add_msg("user" if m.get("role") == "user" else "ai", m.get("content", ""))
 
     # ------------------------------------------------------------------
